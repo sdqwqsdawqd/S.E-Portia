@@ -3,10 +3,11 @@ let current = null;
 
 /**
  * @param {Document} doc
- * @param {{ text: string, onUndo: () => void, ms?: number }} options
+ * @param {{ text: string, onUndo: () => void, ms?: number, bound?: boolean }} options
+ *   bound — плашка относится к листу текущего раздела (карточка, картинка) и уходит при его смене
  * @returns {{ dismiss(): void }}
  */
-export function showUndoToast(doc, { text, onUndo, ms = 6000 }) {
+export function showUndoToast(doc, { text, onUndo, ms = 6000, bound = false }) {
   current?.dismiss();
   const toast = doc.createElement('div');
   toast.className = 'undo-toast';
@@ -22,6 +23,7 @@ export function showUndoToast(doc, { text, onUndo, ms = 6000 }) {
 
   let timer = 0;
   const handle = {
+    bound,
     dismiss() {
       clearTimeout(timer);
       toast.remove();
@@ -36,4 +38,9 @@ export function showUndoToast(doc, { text, onUndo, ms = 6000 }) {
   timer = setTimeout(() => handle.dismiss(), ms);
   current = handle;
   return handle;
+}
+
+/** Убирает плашку, привязанную к листу раздела (вызывается при смене раздела). */
+export function dismissBoundToast() {
+  if (current?.bound) current.dismiss();
 }

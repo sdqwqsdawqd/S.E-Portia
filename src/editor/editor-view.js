@@ -10,6 +10,7 @@ import { openHistoryPanel } from './history-panel.js';
 import { nextSectionId } from '../data/content-model.js';
 import { createPageBreaks } from './page-breaks.js';
 import { shortcutOf } from './shortcuts.js';
+import { dismissBoundToast } from './undo-toast.js';
 import { MultiSelect } from './multi-select.js';
 import { openImageMenu, closeImageMenu } from './image-menu.js';
 import { withLeadershipControls } from './leadership-view.js';
@@ -189,6 +190,8 @@ export function mountEditor({ store, view, charter }) {
   }
 
   function mountSection(id) {
+    // «Вернуть» карточки или картинки относится к прежнему листу — при смене раздела плашка уходит.
+    dismissBoundToast();
     if (!id) return;
     closeColorPicker();
     toolbar.closeMenus();
@@ -283,7 +286,8 @@ export function mountEditor({ store, view, charter }) {
   function removeSection(id) {
     const index = sections.findIndex((s) => s.id === id);
     if (sections.length <= 1 || index < 0) return false;
-    const snapshot = { section: { ...sections[index] }, index, entry: edits.get(id) ?? null };
+    // Текст храним в самом снимке: после «Сохранить» его уже нет ни в правках, ни в base.
+    const snapshot = { section: { ...sections[index] }, index, html: edits.get(id)?.html ?? base.pages[id] ?? '' };
     sections = renumber(sections.filter((s) => s.id !== id));
     edits.delete(id);
     if (Object.hasOwn(base.pages, id)) deleted.add(id);
@@ -294,13 +298,13 @@ export function mountEditor({ store, view, charter }) {
 
   /** Возвращает удалённый раздел на прежнее место с его текстом. */
   function restoreSection(snapshot) {
-    const { section, index, entry } = snapshot;
+    const { section, index, html } = snapshot;
     if (sections.some((s) => s.id === section.id)) return;
     const list = [...sections];
     list.splice(Math.min(index, list.length), 0, { ...section });
     sections = renumber(list);
     deleted.delete(section.id);
-    if (entry) edits.set(section.id, entry);
+    edits.set(section.id, { html, baseline: Object.hasOwn(base.pages, section.id) ? base.pages[section.id] : null });
     syncView();
     emitChange();
   }

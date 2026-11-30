@@ -92,11 +92,19 @@ export function mountCharter(root, charter) {
   }
 
   // Картинки, ещё не загруженные при разбивке, меняют высоту: одна перераскладка после их загрузки.
+  // Каждый адрес картинки ждём один раз: битая картинка (404) не «загрузится» и в новом листе,
+  // и без этого запоминания вызывала бы перераскладку снова и снова.
+  const settledImages = new Set();
   function watchImages() {
-    const pending = Array.from(content.querySelectorAll('img')).filter((img) => !img.complete);
+    const pending = Array.from(content.querySelectorAll('img'))
+      .filter((img) => !img.complete && !settledImages.has(img.currentSrc || img.src));
     pending.forEach((img) => {
-      img.addEventListener('load', scheduleRelayout, { once: true });
-      img.addEventListener('error', scheduleRelayout, { once: true });
+      const settle = () => {
+        settledImages.add(img.currentSrc || img.src);
+        scheduleRelayout();
+      };
+      img.addEventListener('load', settle, { once: true });
+      img.addEventListener('error', settle, { once: true });
     });
   }
 
@@ -232,7 +240,7 @@ export function mountCharter(root, charter) {
     /** Где в длинном листе редактора начнутся страницы 2, 3, … для данного HTML. */
     measureBreaks(html) {
       const section = state.sections.find((s) => s.id === currentId);
-      return section ? paginate(section, html).breakTops : [];
+      return section ? paginate(section, html).breakTokens : [];
     },
     /** Предпросмотр: настоящие страницы поверх скрытого (не уничтоженного) листа редактора; null — убрать. */
     renderPreview(html) {

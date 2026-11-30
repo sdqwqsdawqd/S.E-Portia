@@ -76,6 +76,16 @@ test.describe('редактор: руководство', () => {
     await expect.poll(() => names(page)).toEqual(['Первый Изменённый', 'Второй']);
   });
 
+  test('a card «Вернуть» toast goes away when switching sections', async ({ page }) => {
+    await openEditor(page);
+    const cards = page.locator('#right-page-content .ProseMirror .leadership-card');
+    await cards.nth(0).hover();
+    await cards.nth(0).getByRole('button', { name: 'Удалить' }).click();
+    await expect(page.locator('.undo-toast')).toBeVisible();
+    await page.locator('.nav-list .nav-item').nth(1).click();
+    await expect(page.locator('.undo-toast')).toHaveCount(0);
+  });
+
   test('«+ Блок» → «Руководство» creates a grid with one card in a section without one', async ({ page }) => {
     await openEditor(page);
     await page.locator('.nav-list .nav-item').nth(1).click();

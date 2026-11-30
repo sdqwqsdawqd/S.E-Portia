@@ -238,6 +238,49 @@ function measureHeight(host, page) {
   return height;
 }
 
+// «Метки» содержимого для сопоставления листа посетителя и листа редактора: каждый непробельный символ
+// и каждый неделимый элемент (картинка, видео, линия, карточка, подсказка целиком).
+const TOKEN_ATOMS = new Set(['IMG', 'IFRAME', 'HR', 'VIDEO']);
+const TOKEN_ATOM_CLASSES = ['leadership-card', 'tooltip'];
+const TOKEN_SKIP = '.card-controls, .leadership-add-bar, .a4-break, .ProseMirror-separator, .ProseMirror-trailingBreak';
+
+/**
+ * Последовательность меток содержимого.
+ * @returns {Array<{node: Node, index: number|null}>}
+ */
+export function tokenize(root) {
+  const tokens = [];
+  (function walk(node) {
+    for (const child of node.childNodes) {
+      if (child.nodeType === 3) {
+        const text = child.data;
+        for (let i = 0; i < text.length; i += 1) if (!/\s/.test(text[i])) tokens.push({ node: child, index: i });
+      } else if (child.nodeType === 1) {
+        if (child.matches(TOKEN_SKIP)) continue;
+        if (TOKEN_ATOMS.has(child.tagName) || TOKEN_ATOM_CLASSES.some((c) => child.classList.contains(c))) {
+          tokens.push({ node: child, index: null });
+        } else {
+          walk(child);
+        }
+      }
+    }
+  }(root));
+  return tokens;
+}
+
+/** Номер первой метки, стоящей в точке boundary или после неё. */
+function firstTokenAt(doc, tokens, boundary) {
+  const range = doc.createRange();
+  range.setStart(boundary.node, boundary.offset);
+  range.collapse(true);
+  for (let i = 0; i < tokens.length; i += 1) {
+    const { node, index } = tokens[i];
+    const cmp = index === null ? range.comparePoint(node, 0) : range.comparePoint(node, index);
+    if (cmp >= 0) return i;
+  }
+  return tokens.length;
+}
+
 /**
  * Разбивает HTML раздела на страницы.
  * @param {string} html — уже очищенный санитайзером HTML
@@ -281,5 +324,8 @@ export function paginateSection(html, { doc, measureHost, firstHeight, pageHeigh
 
   measureHost.replaceChildren();
   const breakTops = plan.slice(1).map((indices) => units[indices[0]].top);
-  return { pages, breakTops };
+  // Номер метки, с которой начинается каждая следующая страница (для пунктира в редакторе).
+  const tokens = tokenize(root);
+  const breakTokens = plan.slice(1).map((indices) => firstTokenAt(doc, tokens, units[indices[0]]));
+  return { pages, breakTops, breakTokens };
 }

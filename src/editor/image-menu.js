@@ -92,6 +92,7 @@ export function openImageMenu(editor, pos, anchor, { store }) {
     const removed = node();
     editor.chain().focus().setNodeSelection(pos).deleteSelection().run();
     showUndoToast(doc, {
+      bound: true,
       text: 'Удалено: картинка',
       onUndo: () => removed && editor.chain().focus().insertContentAt(Math.min(pos, editor.state.doc.content.size), removed.toJSON()).run(),
     });

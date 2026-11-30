@@ -100,6 +100,22 @@ test.describe('редактор: клавиши и счётчик', () => {
     expect(html).toBe(PAGE1);
   });
 
+  test('«Вернуть» after saving brings the section back with its text', async ({ page }) => {
+    await openEditor(page);
+    await page.getByRole('button', { name: 'Разделы' }).click();
+    const panel = page.getByRole('dialog', { name: 'Разделы' });
+    await panel.getByRole('button', { name: 'Удалить раздел «Правила»' }).click();
+    await page.getByRole('dialog', { name: 'Удалить раздел «Правила»?' }).getByRole('button', { name: 'Удалить' }).click();
+    await panel.getByRole('button', { name: 'Готово' }).click();
+    await page.getByRole('button', { name: 'Сохранить' }).click();
+    await expect(status(page)).toHaveText('Сохранено');
+    await page.locator('.undo-toast').getByRole('button', { name: 'Вернуть' }).click();
+    await expect(page.locator('.nav-list .nav-label')).toHaveText(['Начало', 'Правила']);
+    const html = await page.evaluate(() => window.__portiaTest.editorSession.getPages().page2);
+    expect(html).toBe(PAGE2);
+    await expect(status(page)).toHaveText('● Не сохранено: 1');
+  });
+
   test('the undo toast disappears by itself', async ({ page }) => {
     await openEditor(page);
     await page.getByRole('button', { name: 'Разделы' }).click();

@@ -102,6 +102,7 @@ export function withLeadershipControls(extensions, { getEditor, store }) {
                 const card = ed.state.doc.nodeAt(p);
                 ed.chain().focus().setNodeSelection(p).deleteSelection().run();
                 showUndoToast(doc, {
+                  bound: true,
                   text: `Удалено: карточка ${card?.attrs.photoAlt ? `«${card.attrs.photoAlt}»` : 'руководства'}`,
                   // Возвращаем ту же карточку на её место (а не «отмену», которая могла бы откатить и другие правки).
                   onUndo: () => ed.chain().focus().insertContentAt(Math.min(p, ed.state.doc.content.size), card.toJSON()).run(),

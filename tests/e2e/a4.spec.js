@@ -93,6 +93,20 @@ test.describe('страницы A4', () => {
     expect(box.x + box.width).toBeLessThanOrEqual(376);
   });
 
+  test('a broken image does not make the pages re-layout over and over', async ({ page }) => {
+    const charter = JSON.parse(JSON.stringify(fixture));
+    const firstId = toCharter(fixture).sections[0].id;
+    charter.content[firstId] = `${charter.content[firstId]}<p><img src="/S.E-Portia/missing.png" style="width:200px"></p>`;
+    await page.route('**/missing.png', (route) => route.fulfill({ status: 404, body: '' }));
+    await open(page, charter, 'domcontentloaded');
+    await page.waitForTimeout(800);
+    const before = await page.evaluate(() => window.__portiaTest.layoutCount);
+    await page.waitForTimeout(3000);
+    const after = await page.evaluate(() => window.__portiaTest.layoutCount);
+    // Одна перераскладка (например, после шрифтов) допустима; бесконечный цикл давал десятки.
+    expect(after - before).toBeLessThanOrEqual(1);
+  });
+
   test('a late image causes exactly one relayout', async ({ page }) => {
     const charter = JSON.parse(JSON.stringify(fixture));
     const firstId = toCharter(fixture).sections[0].id;

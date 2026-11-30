@@ -86,4 +86,23 @@ test.describe('редактор: картинки и мультивыделен�
     const reverted = await pageHtml(page);
     expect(reverted).not.toContain('font-weight');
   });
+
+  test('after formatting, the Ctrl fragments are released and not formatted again', async ({ page }) => {
+    await openEditor(page);
+    await dragSelect(page, 'альфа');
+    await dragSelect(page, 'бета', { ctrl: true });
+    await page.getByRole('button', { name: 'Толщина текста' }).click();
+    await page.getByRole('menuitem', { name: /^Жирный/ }).click();
+    await expect(page.locator('#right-page-content .multi-selection')).toHaveCount(0);
+    // Новое выделение с клавиатуры (без щелчка мышью) — курсив только ему.
+    const box = await wordBox(page, 'Первое');
+    await page.mouse.click(box.x1 - 1, box.y);
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.getByRole('button', { name: 'Курсив' }).click();
+    const html = await pageHtml(page);
+    expect(html).not.toMatch(/<em>[^<]*(альфа|бета)/);
+    expect(html).toMatch(/<em>Пе<\/em>/);
+  });
 });

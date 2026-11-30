@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mockSupabase, mockBackup } from './helpers.js';
+import { mockSupabase, mockBackup, loadFixture, FIXTURE_MISSING_MESSAGE } from './helpers.js';
 
 // Длинный синтетический раздел: строки через <br>, чтобы было несколько страниц.
 const LINES = Array.from({ length: 90 }, (_, i) => `Строка номер ${i + 1}`).join('<br>');
@@ -28,6 +28,88 @@ async function openEditor(page) {
 }
 
 const previewButton = (page) => page.locator('.editor-preview-toggle');
+
+test.describe('редактор: пунктир на живом уставе', () => {
+  const live = loadFixture();
+  test.skip(!live, FIXTURE_MISSING_MESSAGE);
+
+  test('dash count and positions match the preview pages in every section', async ({ page }) => {
+    test.setTimeout(120000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mockBackup(page, null);
+    await mockSupabase(page, live);
+    await page.addInitScript(() => {
+      window.__portiaTest = { ...(window.__portiaTest || {}), ownerSession: { isOwner: true, email: 'owner@example.test' } };
+    });
+    await page.goto('./?edit=1');
+    await expect(page.locator('#right-page-content .ProseMirror')).toBeVisible();
+    const count = await page.locator('.nav-list .nav-item').count();
+    for (let i = 0; i < count; i += 1) {
+      await page.locator('.nav-list .nav-item').nth(i).click();
+      await expect(page.locator('#right-page-content .ProseMirror')).toBeVisible();
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await Promise.all([...document.querySelectorAll('#right-page-content img')]
+          .map((img) => (img.complete ? null : new Promise((r) => { img.onload = r; img.onerror = r; }))));
+      });
+      await page.waitForTimeout(700);
+      const dashes = await page.locator('.a4-break').evaluateAll((lines) => lines.map((l) => l.getBoundingClientRect().top - l.closest('.a4-body').getBoundingClientRect().top));
+      await previewButton(page).click();
+      const pages = page.locator('#right-page-content .a4-preview article.a4-page');
+      await expect(pages.first()).toBeVisible();
+      // Первая строка каждой следующей страницы и номер её вхождения среди одинаковых строк раздела.
+      const starts = await pages.evaluateAll((els) => {
+        const key = (t) => t.trim().slice(0, 20);
+        const seen = new Map();
+        const result = [];
+        els.forEach((el, p) => {
+          let first = true;
+          const walker = document.createTreeWalker(el.querySelector('.a4-flow'), NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+          while (walker.nextNode()) {
+            const n = walker.currentNode;
+            if (n.nodeType === 1 && first && p > 0 && (['IMG', 'IFRAME'].includes(n.tagName) || n.classList.contains('leadership-card'))) {
+              result.push({ kind: 'atom' });
+              first = false;
+            }
+            if (n.nodeType !== 3 || !n.textContent.trim()) continue;
+            const k = key(n.textContent);
+            const occurrence = seen.get(k) ?? 0;
+            seen.set(k, occurrence + 1);
+            if (first && p > 0) result.push({ kind: 'text', text: k, occurrence });
+            first = false;
+          }
+        });
+        return result;
+      });
+      await previewButton(page).click();
+      expect(dashes.length, `раздел ${i + 1}: число пунктиров`).toBe(starts.length);
+      const tops = await page.evaluate((list) => {
+        const root = document.querySelector('#right-page-content .ProseMirror');
+        const body = root.closest('.a4-body').getBoundingClientRect().top;
+        return list.map((s) => {
+          if (s.kind !== 'text') return null;
+          const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+          let occurrence = 0;
+          while (walker.nextNode()) {
+            const n = walker.currentNode;
+            if (n.textContent.trim().slice(0, 20) === s.text && occurrence++ === s.occurrence) {
+              const range = document.createRange();
+              const at = n.textContent.indexOf(s.text.slice(0, 1));
+              range.setStart(n, Math.max(0, at));
+              range.setEnd(n, Math.max(0, at) + 1);
+              return range.getBoundingClientRect().top - body;
+            }
+          }
+          return null;
+        });
+      }, starts);
+      tops.forEach((top, k) => {
+        if (top === null) return;
+        expect(Math.abs(top - dashes[k]), `раздел ${i + 1}, пунктир стр. ${k + 2}`).toBeLessThanOrEqual(2);
+      });
+    }
+  });
+});
 
 test.describe('редактор: лист A4', () => {
   test('one editing sheet with header and dashed page breaks matching the preview pages', async ({ page }) => {

@@ -63,6 +63,11 @@ export function applyToSelections(editor, run) {
   const { from, to } = editor.state.selection;
   for (const range of extras) chain = run(chain.setTextSelection(range));
   chain = run(chain.setTextSelection({ from, to }));
+  // После применения фрагменты отпускаются: следующая кнопка действует только на новое выделение.
+  chain = chain.command(({ tr }) => {
+    tr.setMeta(key, 'clear');
+    return true;
+  });
   return chain.run();
 }
 
