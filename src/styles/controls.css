@@ -1,0 +1,143 @@
+/* Кнопки, поля и подписи интерфейса редактора и входа (токены PORTIA OS: острые углы, Plex Mono). */
+
+.editor-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--control-h);
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--panel-raised);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.editor-btn:hover:not(:disabled) {
+  border-color: var(--teal-dim);
+  background: #142a26;
+}
+
+.editor-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.editor-btn.is-compact {
+  min-height: var(--control-h-compact);
+  min-width: var(--control-h-compact);
+  padding: 0 10px;
+}
+
+.editor-btn.is-primary {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: #03110e;
+  font-weight: 600;
+}
+
+.editor-btn.is-primary:hover:not(:disabled) {
+  border-color: #2ad3bf;
+  background: #2ad3bf;
+}
+
+.editor-btn.is-danger {
+  border-color: rgba(213, 84, 73, 0.6);
+  color: #f08a80;
+}
+
+.editor-btn.is-danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: rgba(213, 84, 73, 0.14);
+}
+
+.editor-label,
+.editor-caption {
+  font-family: var(--font-mono);
+  font-size: var(--label-size);
+  font-weight: 500;
+  letter-spacing: var(--label-spacing);
+  text-transform: uppercase;
+  color: var(--text-soft);
+}
+
+.editor-input {
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+textarea.editor-input {
+  resize: vertical;
+  min-height: 84px;
+  font-family: var(--font-text);
+}
+
+select.editor-input {
+  appearance: none;
+  padding-right: 34px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--teal) 50%), linear-gradient(135deg, var(--teal) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+.editor-input[type='file'] {
+  padding: 7px 8px;
+  font-size: 12px;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+.editor-input[type='file']::file-selector-button {
+  margin-right: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel-raised);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.editor-input:focus {
+  outline: none;
+  border-color: var(--teal);
+  box-shadow: 0 0 0 1px var(--teal);
+}
+
+.editor-input[type='checkbox'] {
+  width: 20px;
+  min-height: 20px;
+  height: 20px;
+  padding: 0;
+  accent-color: var(--teal);
+}
+
+@media (max-width: 900px) {
+  .editor-input {
+    font-size: 16px;
+  }
+
+  .editor-input[type='checkbox'] {
+    width: 24px;
+    height: 24px;
+    min-height: 24px;
+  }
+}

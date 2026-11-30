@@ -1,0 +1,116 @@
+/* Страница входа владельца. */
+@import './controls.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.login-body {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  margin: 0;
+  padding: 24px 16px;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 70% 55% at 50% -10%, rgba(0, 188, 166, 0.09), transparent 70%),
+    linear-gradient(rgba(0, 188, 166, 0.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 188, 166, 0.022) 1px, transparent 1px);
+  background-size: auto, 32px 32px, 32px 32px;
+  color: var(--text);
+  font-family: var(--font-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+.login-card {
+  width: min(440px, 100%);
+  padding: 30px 28px 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  box-shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.8);
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 18px;
+  border-bottom: 1px dashed var(--line-strong);
+}
+
+.wordmark {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  line-height: 1;
+}
+
+.wordmark-title {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.wordmark-sub {
+  font-family: var(--font-mono);
+  font-size: var(--label-size);
+  letter-spacing: var(--label-spacing);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.login-title {
+  margin: 22px 0 8px;
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.login-text {
+  margin: 0 0 20px;
+  color: var(--text-soft);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.login-form,
+.login-signed {
+  display: grid;
+  gap: 10px;
+}
+
+.login-form .editor-btn,
+.login-signed .editor-btn {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.login-status {
+  min-height: 22px;
+  margin: 14px 0 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+.login-status[data-kind='ok'] { color: var(--teal); }
+.login-status[data-kind='error'] { color: #f08a80; }
+
+.login-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.login-back:hover { color: var(--teal); }
+
+[hidden] { display: none !important; }

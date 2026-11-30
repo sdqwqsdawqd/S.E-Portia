@@ -20,6 +20,8 @@ const boot = createBootScreen(document.getElementById('bootScreen'), detectBootM
 let view = null;
 let shownRevision = -1;
 let pending = null; // обновление, пришедшее до показа устава
+let shownCharter = null;
+let editorSession = null; // есть только у владельца в режиме ?edit=1
 
 function setState(value) {
   document.documentElement.dataset.charterState = value;
@@ -41,8 +43,24 @@ async function handleUpdate(next) {
     }
   }
   if (!hasPages(charter) || charter.revision < shownRevision) return;
+  applyCharter(charter);
+}
+
+/**
+ * Показывает новую версию устава. Пока в редакторе есть несохранённые правки, лист под ним
+ * не перезаписывается (разбор конфликта — при сохранении).
+ */
+function applyCharter(charter) {
+  if (editorSession?.isDirty()) {
+    // Редактор узнаёт о новой версии; что с ней делать, решает сохранение (Task 8).
+    document.dispatchEvent(new CustomEvent('editor:remote-update', { detail: { charter } }));
+    return false;
+  }
   shownRevision = charter.revision;
+  shownCharter = charter;
+  editorSession?.markSaved(charter);
   view.update(charter);
+  return true;
 }
 
 function applyPending() {
@@ -57,9 +75,7 @@ function scheduleBackupRetry() {
     try {
       const fresh = await store.load({ timeoutMs: loadTimeoutMs });
       if (fresh.source !== 'supabase' || fresh.revision <= shownRevision || !hasPages(fresh)) return;
-      shownRevision = fresh.revision;
-      view.update(fresh);
-      showNotice('Устав обновлён');
+      if (applyCharter(fresh)) showNotice('Устав обновлён');
     } catch {
       // Резервной копии достаточно.
     }
@@ -94,11 +110,27 @@ async function loadAndShow() {
   boot.setDataStatus(charter.source === 'backup' ? 'backup' : 'ok');
   boot.clearError();
   shownRevision = charter.revision;
+  shownCharter = charter;
   view = mounted;
   await boot.finish();
   setState('ready');
   applyPending();
   if (charter.source === 'backup') scheduleBackupRetry();
+  startEditorIfOwner().catch(() => showNotice('Редактор не загрузился. Обновите страницу.', 6000));
+}
+
+/** `?edit=1` и вошёл владелец → отдельный чанк редактора. Посетители его не скачивают. */
+async function startEditorIfOwner() {
+  if (editorSession || new URLSearchParams(location.search).get('edit') !== '1') return;
+  const session = testHook?.ownerSession ?? await store.getOwnerSession();
+  if (!session?.isOwner) {
+    showNotice('Редактор доступен только владельцу. Войдите на странице owner-login.html.', 6000);
+    return;
+  }
+  const { bootEditor } = await import('./editor/boot-editor.js');
+  if (editorSession) return;
+  editorSession = bootEditor({ store, view, charter: shownCharter });
+  if (testHook) testHook.editorSession = editorSession;
 }
 
 async function start() {

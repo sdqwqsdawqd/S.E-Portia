@@ -13,14 +13,20 @@
     "@supabase/supabase-js": "2.119.2",
     "@tiptap/core": "3.34.0",
     "@tiptap/extension-bold": "3.34.0",
+    "@tiptap/extension-collaboration": "3.34.0",
+    "@tiptap/extension-drag-handle": "3.34.0",
     "@tiptap/extension-image": "3.34.0",
     "@tiptap/extension-link": "3.34.0",
+    "@tiptap/extension-node-range": "3.34.0",
     "@tiptap/extension-text-align": "3.34.0",
     "@tiptap/extension-text-style": "3.34.0",
     "@tiptap/extension-youtube": "3.34.0",
     "@tiptap/pm": "3.34.0",
     "@tiptap/starter-kit": "3.34.0",
-    "dompurify": "3.5.0"
+    "@tiptap/y-tiptap": "3.3.1",
+    "dompurify": "3.5.0",
+    "y-protocols": "1.0.7",
+    "yjs": "13.6.33"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",

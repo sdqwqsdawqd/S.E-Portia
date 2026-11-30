@@ -1,0 +1,804 @@
+/* Редактор устава: липкая панель над листом, меню, выбор цвета, диалоги, лист TipTap. */
+@import './controls.css';
+
+[hidden] { display: none !important; }
+
+html.is-editing .content-area {
+  flex-direction: column;
+  align-items: center;
+}
+
+/* ============ ПАНЕЛЬ ============ */
+
+.editor-dock {
+  position: sticky;
+  top: 10px;
+  z-index: 40;
+  width: 100%;
+  max-width: 770px;
+  margin: -32px 0 22px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel);
+  background: rgba(12, 23, 21, 0.97);
+  box-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.9);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.editor-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 8px 8px 8px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.editor-bar-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.editor-bar-title {
+  font-family: var(--font-mono);
+  font-size: var(--label-size);
+  font-weight: 600;
+  letter-spacing: var(--label-spacing);
+  text-transform: uppercase;
+  color: var(--teal);
+}
+
+.editor-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.editor-status::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--teal-dim);
+}
+
+.editor-status.is-dirty {
+  color: var(--warning);
+}
+
+.editor-status.is-dirty::before {
+  background: var(--warning);
+  box-shadow: 0 0 0 3px rgba(239, 184, 78, 0.18);
+}
+
+.editor-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.editor-bar-actions .tool-icon {
+  font-size: 16px;
+}
+
+.editor-bar-actions .is-compact .tool-text {
+  display: none;
+}
+
+.editor-preview-toggle[aria-pressed='true'] {
+  border-color: var(--teal);
+  color: var(--teal);
+  background: var(--teal-wash);
+}
+
+/* ============ ПАНЕЛЬ ФОРМАТИРОВАНИЯ ============ */
+
+.editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+}
+
+.editor-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding-right: 6px;
+  border-right: 1px solid var(--line);
+}
+
+.editor-group:last-child {
+  margin-left: auto;
+  padding-right: 0;
+  border-right: 0;
+}
+
+.editor-tool {
+  position: relative;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: var(--control-h-compact);
+  height: var(--control-h-compact);
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.editor-tool:hover {
+  border-color: var(--line-strong);
+  background: var(--panel-raised);
+  color: var(--text);
+}
+
+.editor-tool.is-active,
+.editor-tool[aria-expanded='true'] {
+  border-color: var(--teal-dim);
+  background: var(--teal-wash);
+  color: var(--teal);
+}
+
+.editor-tool.is-accent {
+  border-color: var(--teal-dim);
+  color: var(--teal);
+}
+
+.editor-tool.is-accent:hover {
+  border-color: var(--teal);
+  background: var(--teal-wash);
+}
+
+.tool-icon {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tool-icon-weight {
+  font-weight: 800;
+}
+
+.tool-caret {
+  font-size: 9px;
+  color: var(--muted);
+}
+
+.tool-italic { font-style: italic; font-family: var(--font-text); }
+.tool-underline { text-decoration: underline; text-underline-offset: 3px; }
+.tool-strike { text-decoration: line-through; }
+
+.tool-color {
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tool-color-bar {
+  width: 16px;
+  height: 3px;
+  background-color: var(--text-soft);
+  background-image: none;
+}
+
+.tool-bg .tool-icon {
+  font-size: 12px;
+}
+
+.tool-bg .tool-color-bar {
+  background-color: transparent;
+  outline: 1px solid var(--line-strong);
+}
+
+.tool-list .tool-icon {
+  min-width: 12px;
+  color: var(--teal);
+}
+
+/* ============ МЕНЮ ============ */
+
+.editor-menu {
+  position: relative;
+}
+
+.editor-menu-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  width: max-content;
+  min-width: 230px;
+  max-width: calc(100vw - 16px);
+  max-height: min(70vh, 480px);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  box-shadow: 0 22px 44px -16px rgba(0, 0, 0, 0.85);
+  scrollbar-width: thin;
+}
+
+.editor-menu-list.align-right {
+  left: auto;
+  right: 0;
+}
+
+.editor-menu-sep {
+  padding: 10px 10px 4px;
+  font-family: var(--font-mono);
+  font-size: var(--label-size);
+  letter-spacing: var(--label-spacing);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.editor-menu-sep:first-child {
+  padding-top: 4px;
+}
+
+.editor-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.editor-menu-item:hover,
+.editor-menu-item:focus-visible {
+  outline: none;
+  background: var(--teal-wash);
+  color: var(--teal);
+}
+
+.editor-menu-hint {
+  margin-left: auto;
+  padding-left: 14px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.editor-menu-item.is-active::after {
+  content: '✓';
+  margin-left: auto;
+  padding-left: 10px;
+  color: var(--teal);
+}
+
+.editor-menu-item.is-active .editor-menu-hint {
+  margin-left: 0;
+}
+
+.editor-swatch {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 18px;
+  border-radius: 3px;
+  background: var(--swatch);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.editor-sample {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 52px;
+  height: 26px;
+  border: 1px solid var(--paper-edge);
+  background: var(--paper);
+  color: var(--ink-soft);
+  font-family: var(--font-text);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.editor-sample > span {
+  padding: 2px 6px;
+}
+
+/* ============ ВЫБОР ЦВЕТА ============ */
+
+.color-picker {
+  position: fixed;
+  z-index: 80;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  box-shadow: 0 24px 48px -16px rgba(0, 0, 0, 0.9);
+}
+
+.cp-sv {
+  position: relative;
+  height: 140px;
+  border: 1px solid var(--line-strong);
+  background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, rgba(255, 255, 255, 0));
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.cp-sv-handle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+.cp-hue {
+  width: 100%;
+  height: 14px;
+  margin: 0;
+  appearance: none;
+  border: 1px solid var(--line-strong);
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  cursor: pointer;
+}
+
+.cp-hue::-webkit-slider-thumb {
+  width: 10px;
+  height: 20px;
+  appearance: none;
+  border: 2px solid #fff;
+  background: transparent;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+
+.cp-hue::-moz-range-thumb {
+  width: 8px;
+  height: 18px;
+  border: 2px solid #fff;
+  border-radius: 0;
+  background: transparent;
+}
+
+.cp-hex-row {
+  display: grid;
+  grid-template-columns: auto 32px 1fr;
+  align-items: center;
+  gap: 10px;
+}
+
+.cp-preview {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line-strong);
+}
+
+.cp-hex {
+  min-height: var(--control-h-compact);
+  text-transform: lowercase;
+}
+
+.cp-swatches {
+  display: grid;
+  gap: 6px;
+}
+
+.cp-swatch-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cp-swatch {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.cp-swatch:hover {
+  outline: 2px solid var(--teal);
+  outline-offset: 1px;
+}
+
+.color-picker .editor-dialog-actions {
+  margin-top: 2px;
+}
+
+/* ============ ДИАЛОГИ ============ */
+
+.editor-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(2, 7, 6, 0.74);
+}
+
+.editor-dialog {
+  width: min(520px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 22px 22px 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  box-shadow: 0 30px 70px -24px rgba(0, 0, 0, 0.9);
+  color: var(--text);
+}
+
+.editor-dialog-title {
+  margin: 0 0 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--line-strong);
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.editor-dialog-form {
+  display: grid;
+  gap: 14px;
+}
+
+.editor-dialog-text {
+  margin: 0;
+  color: var(--text-soft);
+  line-height: 1.6;
+}
+
+.editor-field {
+  display: grid;
+  gap: 6px;
+}
+
+.editor-field-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+
+.editor-field-checkbox .editor-label {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.editor-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.editor-file-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.editor-file-button {
+  padding: 0 14px !important;
+}
+
+.editor-file-input:focus-visible + .editor-file-row .editor-file-button {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.editor-file-name {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-field-file {
+  position: relative;
+}
+
+.editor-hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.editor-dialog-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--danger);
+  background: rgba(213, 84, 73, 0.12);
+  color: #f3a49b;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.editor-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.editor-dialog-actions .is-danger {
+  margin-right: auto;
+}
+
+/* ============ ЛИСТ РЕДАКТОРА ============ */
+
+.charter-editor {
+  position: relative;
+  min-height: 240px;
+  outline: none;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  font-variant-ligatures: none;
+}
+
+.charter-editor [contenteditable='false'] {
+  white-space: normal;
+}
+
+.charter-editor [contenteditable='false'] [contenteditable='true'] {
+  white-space: pre-wrap;
+}
+
+.charter-editor:focus-visible {
+  outline: none;
+}
+
+html.is-editing:not(.is-preview) .charter-editor .tooltip,
+html.is-editing:not(.is-preview) .charter-editor .leadership-card,
+html.is-editing:not(.is-preview) .charter-editor img {
+  cursor: pointer;
+}
+
+.charter-editor .ProseMirror-selectednode {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.charter-editor img.ProseMirror-selectednode {
+  outline-offset: 0;
+}
+
+/* В режиме правки клик по видео выделяет блок, а не запускает ролик. */
+html.is-editing:not(.is-preview) .charter-editor div[data-youtube-video] iframe {
+  pointer-events: none;
+}
+
+.charter-editor div[data-youtube-video] {
+  margin: 18px 0;
+}
+
+.charter-editor div[data-youtube-video] iframe {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin: 0;
+}
+
+.charter-editor .ProseMirror-gapcursor {
+  position: relative;
+  display: none;
+  pointer-events: none;
+}
+
+.charter-editor .ProseMirror-gapcursor::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  display: block;
+  width: 20px;
+  border-top: 1px solid var(--ink);
+  animation: editor-cursor-blink 1.1s steps(2, start) infinite;
+}
+
+.charter-editor.ProseMirror-focused .ProseMirror-gapcursor {
+  display: block;
+}
+
+@keyframes editor-cursor-blink {
+  to { visibility: hidden; }
+}
+
+.charter-editor p.is-empty::before {
+  content: none;
+}
+
+/* Ручка перетаскивания блоков: слева от пункта. */
+.drag-handle {
+  width: 16px;
+  height: 26px;
+  margin-right: 8px;
+  border-radius: 2px;
+  background-image: radial-gradient(circle, var(--teal-dim) 1.4px, transparent 1.6px);
+  background-size: 7px 7px;
+  background-position: center;
+  opacity: 0.55;
+  cursor: grab;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.drag-handle:hover {
+  opacity: 1;
+  background-color: rgba(18, 137, 122, 0.12);
+}
+
+.drag-handle[data-dragging='true'] {
+  cursor: grabbing;
+}
+
+/* ============ ПРЕДПРОСМОТР ============ */
+
+html.is-preview .editor-toolbar,
+html.is-preview .editor-only {
+  display: none !important;
+}
+
+html.is-preview .editor-bar {
+  border-bottom: 0;
+}
+
+html.is-preview .editor-bar-title {
+  color: var(--warning);
+}
+
+/* Предпросмотр как у посетителя: служебный перенос ProseMirror в конце блока не виден. */
+html.is-preview .charter-editor br.ProseMirror-trailingBreak {
+  display: none;
+}
+
+/* ============ ТЕЛЕФОН ============ */
+
+@media (max-width: 900px) {
+  html.is-editing .mobile-bar {
+    position: static;
+  }
+
+  .editor-dock {
+    top: 0;
+    margin: -8px 0 16px;
+    border-radius: 0 0 var(--radius-panel) var(--radius-panel);
+  }
+
+  .editor-bar {
+    padding: 6px;
+    gap: 4px 8px;
+  }
+
+  /* Две строки: «Редактор · статус … Выйти», затем отмена/повтор/предпросмотр/сохранить. */
+  .editor-bar-actions {
+    display: contents;
+  }
+
+  .editor-bar-status {
+    flex: 1 1 calc(100% - 96px);
+    padding-left: 6px;
+  }
+
+  .editor-exit {
+    order: 1;
+  }
+
+  .editor-bar-actions > :not(.editor-exit) {
+    order: 2;
+  }
+
+  .editor-preview-toggle {
+    flex: 1 1 auto;
+  }
+
+  .editor-btn {
+    padding: 0 12px;
+    font-size: 12.5px;
+  }
+
+  .editor-btn.is-compact {
+    padding: 0;
+  }
+
+  /* Группы распадаются: кнопки текут одной лентой и переносятся. */
+  .editor-toolbar {
+    gap: 2px;
+    padding: 4px 6px 6px;
+  }
+
+  .editor-group {
+    display: contents;
+  }
+
+  .editor-tool {
+    min-width: 44px;
+    height: 44px;
+    padding: 0 6px;
+  }
+
+  .editor-tool .tool-text,
+  .tool-caret {
+    display: none;
+  }
+
+  .editor-tool.is-accent .tool-text {
+    display: inline;
+  }
+
+  .editor-menu-item {
+    min-height: 44px;
+    font-size: 14px;
+  }
+
+  .cp-swatch {
+    width: 44px;
+    height: 44px;
+  }
+
+  .cp-hue {
+    height: 28px;
+  }
+
+  .cp-hue::-webkit-slider-thumb {
+    height: 32px;
+  }
+
+  .cp-hex {
+    min-height: 44px;
+  }
+
+  .editor-dialog {
+    padding: 18px 16px 14px;
+  }
+
+  .editor-dialog-actions .editor-btn {
+    flex: 1 1 auto;
+  }
+
+  /* Ручка нужна мыши; на телефоне перетаскивание пальцем не работает — порядок меняется вырезанием/вставкой. */
+  .drag-handle {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .drag-handle {
+    display: none;
+  }
+}
