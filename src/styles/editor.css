@@ -1173,3 +1173,45 @@ html.is-history .editor-toolbar {
     min-height: 44px;
   }
 }
+
+/* Руководство в редакторе: кнопка добавления и управление карточками (только вид редактора). */
+.leadership-add-bar {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.leadership-add {
+  border-style: dashed;
+}
+
+.charter-editor .leadership-card {
+  position: relative;
+}
+
+.card-controls {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 4;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.charter-editor .leadership-card:hover .card-controls,
+.charter-editor .leadership-card:focus-within .card-controls {
+  opacity: 1;
+}
+
+html.is-preview .card-controls,
+html.is-preview .leadership-add-bar {
+  display: none;
+}
+
+@media (hover: none) {
+  .card-controls {
+    opacity: 1;
+  }
+}

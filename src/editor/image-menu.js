@@ -89,8 +89,12 @@ export function openImageMenu(editor, pos, anchor, { store }) {
   group('Выравнивание');
   for (const align of ALIGNS) item(align.label, () => setClass(ALIGNS.map((a) => a.value), align.value));
   item('Удалить', () => {
+    const removed = node();
     editor.chain().focus().setNodeSelection(pos).deleteSelection().run();
-    showUndoToast(doc, { text: 'Удалено: картинка', onUndo: () => editor.chain().focus().undo().run() });
+    showUndoToast(doc, {
+      text: 'Удалено: картинка',
+      onUndo: () => removed && editor.chain().focus().insertContentAt(Math.min(pos, editor.state.doc.content.size), removed.toJSON()).run(),
+    });
   }, 'is-danger');
 
   doc.body.appendChild(menu);

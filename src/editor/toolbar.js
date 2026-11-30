@@ -366,7 +366,7 @@ export function createToolbar({ getEditor, store }) {
       { label: 'Картинка', onSelect: run((e) => imageDialog(e, store)) },
       { label: 'Видео YouTube', onSelect: run((e) => youtubeDialog(e)) },
       { label: 'Подсказка', hint: 'при наведении', onSelect: run((e) => tooltipDialog(e)) },
-      { label: 'Карточка руководства', onSelect: run((e) => cardDialog(e, store)) },
+      { label: 'Руководство', onSelect: run((e) => cardDialog(e, store)) },
       { label: 'Разделитель', onSelect: run((e) => insertBlock(e, { type: 'horizontalRule' })) },
     ],
   });

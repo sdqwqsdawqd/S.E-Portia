@@ -135,7 +135,7 @@ test.describe('редактор устава', () => {
 
     await caretAfter(page, 'Обычный текст');
     await page.getByRole('button', { name: '+ Блок' }).click();
-    await page.getByRole('menuitem', { name: 'Карточка руководства' }).click();
+    await page.getByRole('menuitem', { name: 'Руководство' }).click();
     const card = page.getByRole('dialog', { name: 'Карточка руководства' });
     await card.getByLabel('Ссылка на фото').fill('/S.E-Portia/Portia2.png');
     await card.getByLabel('Имя').fill('Тестовый');

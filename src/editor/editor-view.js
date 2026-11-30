@@ -12,6 +12,7 @@ import { createPageBreaks } from './page-breaks.js';
 import { shortcutOf } from './shortcuts.js';
 import { MultiSelect } from './multi-select.js';
 import { openImageMenu, closeImageMenu } from './image-menu.js';
+import { withLeadershipControls } from './leadership-view.js';
 
 const STATUS_SAVED = 'Сохранено';
 const statusDirty = (count) => `● Не сохранено: ${count}`;
@@ -72,7 +73,7 @@ export function mountEditor({ store, view, charter }) {
   let statusNote = null; // { text, kind } — до следующей правки
 
   const extensions = [
-    ...charterExtensions(),
+    ...withLeadershipControls(charterExtensions(), { getEditor: () => editor, store }),
     MultiSelect,
     DragHandle.configure({
       render: () => {

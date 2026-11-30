@@ -48,22 +48,26 @@ export const LeadershipCard = Node.create({
   },
 
   renderHTML({ node }) {
-    const { photoSrc, photoAlt, detailsHtml } = node.attrs;
-    const card = document.createElement('article');
-    card.className = 'leadership-card';
-    const photo = document.createElement('div');
-    photo.className = 'leader-photo';
-    if (photoSrc) {
-      const img = document.createElement('img');
-      img.setAttribute('src', photoSrc);
-      if (photoAlt != null) img.setAttribute('alt', photoAlt);
-      photo.appendChild(img);
-    } else {
-      const placeholder = document.createElement('span');
-      placeholder.textContent = PHOTO_PLACEHOLDER;
-      photo.appendChild(placeholder);
-    }
-    card.append(photo, elementWithHtml('div', { class: 'leader-details' }, detailsHtml));
-    return card;
+    return renderCardElement(node.attrs);
   },
 });
+
+/** DOM карточки (тот же для сохранения и для вида в редакторе). */
+export function renderCardElement({ photoSrc, photoAlt, detailsHtml }) {
+  const card = document.createElement('article');
+  card.className = 'leadership-card';
+  const photo = document.createElement('div');
+  photo.className = 'leader-photo';
+  if (photoSrc) {
+    const img = document.createElement('img');
+    img.setAttribute('src', photoSrc);
+    if (photoAlt != null) img.setAttribute('alt', photoAlt);
+    photo.appendChild(img);
+  } else {
+    const placeholder = document.createElement('span');
+    placeholder.textContent = PHOTO_PLACEHOLDER;
+    photo.appendChild(placeholder);
+  }
+  card.append(photo, elementWithHtml('div', { class: 'leader-details' }, detailsHtml));
+  return card;
+}
