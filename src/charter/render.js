@@ -1,6 +1,5 @@
 import { sanitizeCharterHtml } from '../data/sanitize.js';
-import { addButtonWeb, addNavigationWeb, createIdleWeb } from './web.js';
-import { SpiderWalker } from './spider.js';
+import { createStringNav } from './string-nav.js';
 import { createPaperTurn } from './paper-turn.js';
 import { testHook } from '../test-hook.js';
 
@@ -29,7 +28,6 @@ export function mountCharter(root, charter) {
   const navs = NAVS
     .map((nav) => ({ ...nav, container: doc.querySelector(nav.selector) }))
     .filter((nav) => nav.container);
-  const scheduleIdleWeb = createIdleWeb(doc, navs.map((nav) => `.${nav.item}`).join(', '));
 
   let state = charter;
   let currentId = null;
@@ -53,7 +51,6 @@ export function mountCharter(root, charter) {
         label.className = nav.label;
         label.textContent = section.label;
         button.append(num, label);
-        addButtonWeb(button);
         nav.container.appendChild(button);
       }
     }
@@ -105,8 +102,7 @@ export function mountCharter(root, charter) {
     currentId = section.id;
 
     markActive(section.id);
-    walkers.forEach((walker) => walker.walkTo(section.id));
-    scheduleIdleWeb(section.id);
+    strings.forEach((string) => string.setActive(section.id));
 
     // Если лист прокручен далеко вниз, новый раздел начинается с его верха.
     const paperTop = paper.getBoundingClientRect().top + win.scrollY;
@@ -121,7 +117,7 @@ export function mountCharter(root, charter) {
   function update(next) {
     state = next;
     renderNav();
-    webs.forEach((web) => web.redraw());
+    strings.forEach((string) => string.redraw());
     renderStatus();
 
     const kept = state.sections.find((s) => s.id === currentId);
@@ -132,7 +128,7 @@ export function mountCharter(root, charter) {
     }
     const scrollTop = win.scrollY;
     markActive(kept.id);
-    walkers.forEach((walker) => walker.walkTo(kept.id));
+    strings.forEach((string) => string.setActive(kept.id, { pluck: false }));
     renderSection(kept);
     win.scrollTo({ top: scrollTop });
     announce(kept.id);
@@ -140,19 +136,17 @@ export function mountCharter(root, charter) {
 
   renderNav();
   const abort = new AbortController();
-  const webs = [];
-  const walkers = [];
+  const strings = [];
   // Если сборка упала на полпути, снимаем всё, что успели навесить: повторная попытка начинается с чистого листа.
   const teardown = () => {
     abort.abort();
-    scheduleIdleWeb.cancel();
-    webs.forEach((web) => web.destroy());
-    walkers.forEach((walker) => walker.destroy());
+    strings.forEach((string) => string.destroy());
     for (const nav of navs) nav.container.querySelectorAll('[data-target]').forEach((button) => button.remove());
   };
   try {
-    navs.forEach((nav) => webs.push(addNavigationWeb(nav.container, `.${nav.item}`)));
-    navs.forEach((nav) => walkers.push(new SpiderWalker(nav.container, `.${nav.item}`)));
+    navs.forEach((nav) => strings.push(createStringNav(nav.container, `.${nav.item}`, {
+      orientation: nav.selector === '.nav-list' ? 'vertical' : 'horizontal',
+    })));
     for (const nav of navs) {
       nav.container.addEventListener('click', (event) => {
         const button = event.target.closest('[data-target]');
