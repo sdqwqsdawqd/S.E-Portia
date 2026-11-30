@@ -152,17 +152,32 @@ test.describe('заставка и загрузка', () => {
     await expect(frame.locator('.boot-screen')).toBeHidden();
   });
 
-  test('mount failure shows the error panel with retry', async ({ page }) => {
+  test('mount failure after listeners are attached retries cleanly', async ({ page }) => {
     await tune(page, { failMountOnce: true });
     await mockBackup(page, null);
     await mockSupabase(page, fixture);
+    await page.addInitScript(() => {
+      window.__shown = 0;
+      document.addEventListener('charter:section-shown', () => { window.__shown += 1; });
+    });
     await page.goto('./');
     const alert = page.getByRole('alert');
     await expect(alert).toContainText('Устав временно недоступен', { timeout: 10000 });
     await expect(page.locator('html')).toHaveAttribute('data-charter-state', 'error');
     await expect(page.locator('.boot-screen')).toBeHidden();
+    expect(await page.locator('.nav-web, .spider-layer').count()).toBe(0);
+
     await alert.getByRole('button', { name: 'Повторить' }).click();
     await expect(page.locator(HEADING).first()).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-charter-state', 'ready');
+    await expect(page.locator('.nav-list .nav-web')).toHaveCount(1);
+    await expect(page.locator('#mobileTabs .nav-web')).toHaveCount(1);
+    await expect(page.locator('.nav-list .spider-layer')).toHaveCount(1);
+    await expect(page.locator('#mobileTabs .spider-layer')).toHaveCount(1);
+
+    const before = await page.evaluate(() => window.__shown);
+    await page.locator('.nav-list .nav-item').nth(1).click();
+    await expect(page.locator('.nav-list .nav-item').nth(1)).toHaveAttribute('aria-current', 'page');
+    expect(await page.evaluate(() => window.__shown)).toBe(before + 1);
   });
 });

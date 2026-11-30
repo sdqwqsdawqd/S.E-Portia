@@ -70,17 +70,23 @@ export function addNavigationWeb(container, itemSelector) {
     }
   };
 
+  let alive = true;
   redraw();
   win.addEventListener('resize', redraw);
-  doc.fonts?.ready.then(redraw);
-  return { redraw };
+  doc.fonts?.ready.then(() => { if (alive) redraw(); });
+  const destroy = () => {
+    alive = false;
+    win.removeEventListener('resize', redraw);
+    web.remove();
+  };
+  return { redraw, destroy };
 }
 
 /** Через IDLE_WEB_DELAY на активном пункте нарастает паутина; при уходе — растворяется. */
 export function createIdleWeb(doc, buttonSelector) {
   const win = doc.defaultView;
   let timer = null;
-  return function scheduleIdleWeb(targetId) {
+  function scheduleIdleWeb(targetId) {
     win.clearTimeout(timer);
     doc.querySelectorAll(buttonSelector).forEach((button) => {
       if (button.classList.contains('web-covered')) {
@@ -97,5 +103,7 @@ export function createIdleWeb(doc, buttonSelector) {
         }
       });
     }, IDLE_WEB_DELAY);
-  };
+  }
+  scheduleIdleWeb.cancel = () => win.clearTimeout(timer);
+  return scheduleIdleWeb;
 }

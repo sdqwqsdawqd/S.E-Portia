@@ -30,10 +30,17 @@ export class SpiderWalker {
     });
 
     this.resizeLayer();
-    this.win.addEventListener('resize', () => {
+    this.onResize = () => {
       this.resizeLayer();
       if (this.currentTarget) this.walkTo(this.currentTarget);
-    });
+    };
+    this.win.addEventListener('resize', this.onResize);
+  }
+
+  destroy() {
+    this.stop();
+    this.win.removeEventListener('resize', this.onResize);
+    this.layer.remove();
   }
 
   resizeLayer() {

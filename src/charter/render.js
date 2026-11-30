@@ -2,6 +2,7 @@ import { sanitizeCharterHtml } from '../data/sanitize.js';
 import { addButtonWeb, addNavigationWeb, createIdleWeb } from './web.js';
 import { SpiderWalker } from './spider.js';
 import { createPaperTurn } from './paper-turn.js';
+import { testHook } from '../test-hook.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -136,16 +137,36 @@ export function mountCharter(root, charter) {
   }
 
   renderNav();
-  const webs = navs.map((nav) => addNavigationWeb(nav.container, `.${nav.item}`));
-  const walkers = navs.map((nav) => new SpiderWalker(nav.container, `.${nav.item}`));
-  for (const nav of navs) {
-    nav.container.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-target]');
-      if (button) show(button.dataset.target);
-    });
+  const abort = new AbortController();
+  const webs = [];
+  const walkers = [];
+  // Если сборка упала на полпути, снимаем всё, что успели навесить: повторная попытка начинается с чистого листа.
+  const teardown = () => {
+    abort.abort();
+    scheduleIdleWeb.cancel();
+    webs.forEach((web) => web.destroy());
+    walkers.forEach((walker) => walker.destroy());
+    for (const nav of navs) nav.container.querySelectorAll('[data-target]').forEach((button) => button.remove());
+  };
+  try {
+    navs.forEach((nav) => webs.push(addNavigationWeb(nav.container, `.${nav.item}`)));
+    navs.forEach((nav) => walkers.push(new SpiderWalker(nav.container, `.${nav.item}`)));
+    for (const nav of navs) {
+      nav.container.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-target]');
+        if (button) show(button.dataset.target);
+      }, { signal: abort.signal });
+    }
+    if (testHook?.failMountOnce) {
+      testHook.failMountOnce = false;
+      throw new Error('mount_failed');
+    }
+    renderStatus();
+    show(state.sections[0]?.id);
+  } catch (error) {
+    teardown();
+    throw error;
   }
-  renderStatus();
-  show(state.sections[0]?.id);
 
   return {
     show,

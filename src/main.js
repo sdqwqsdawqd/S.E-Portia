@@ -85,10 +85,6 @@ async function loadAndShow() {
   }
   let mounted;
   try {
-    if (testHook?.failMountOnce) {
-      testHook.failMountOnce = false;
-      throw new Error('mount_failed');
-    }
     // Лист собирается под заставкой, чтобы её растворение сразу открывало устав.
     mounted = mountCharter(document, charter);
   } catch {
