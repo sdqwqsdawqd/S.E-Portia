@@ -108,7 +108,7 @@ test.describe('посетительская часть', () => {
   test('shows a message when the charter is unavailable', async ({ page }) => {
     await mockSupabase(page, fixture, { fail: true });
     await page.goto('./');
-    await expect(page.locator('#right-page-content')).toContainText('Не удалось загрузить устав', { timeout: 12000 });
+    await expect(page.locator('#right-page-content')).toContainText('Устав временно недоступен', { timeout: 12000 });
   });
 
   test('mobile 375px has tabs and no horizontal scroll', async ({ page }) => {
