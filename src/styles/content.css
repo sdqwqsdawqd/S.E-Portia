@@ -378,19 +378,6 @@ img.leader-photo {
 .media-align-center { margin-left: auto !important; margin-right: auto !important; }
 .media-align-right { margin-left: auto !important; margin-right: 0 !important; }
 
-/* ---- Секретный заголовок (игра — Task 5) ---- */
-
-.secret-game-trigger {
-  cursor: pointer;
-  transition: color 0.16s ease, border-color 0.16s ease;
-}
-
-.secret-game-trigger:hover,
-.secret-game-trigger:focus-visible {
-  color: var(--teal-ink);
-  border-bottom-color: var(--teal-dim);
-}
-
 @media (max-width: 900px) {
   .paper-body,
   .block-text {

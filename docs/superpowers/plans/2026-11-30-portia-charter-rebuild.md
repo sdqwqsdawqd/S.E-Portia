@@ -6,7 +6,7 @@
 
 **Architecture:** Vite (ванильный JS, без фреймворка), две страницы-входа: `index.html` (устав) и `owner-login.html`. Посетительская часть — модули `src/data`, `src/boot`, `src/charter`, `src/game`. Редактор — отдельный чанк `src/editor`, грузится динамическим `import()` только после проверки владельца. Сборка и публикация — GitHub Actions → Pages.
 
-**Tech Stack:** Vite (последний стабильный 6.x/7.x), `@supabase/supabase-js` 2.x, TipTap 3.x (`@tiptap/core`, `@tiptap/starter-kit`, `@tiptap/extension-text-style` (TextStyleKit), `@tiptap/extension-text-align`, `@tiptap/extension-image`, `@tiptap/extension-youtube`, `@tiptap/extension-drag-handle`), DOMPurify 3.x, Firebase 12.x (рейтинг игры), Vitest + jsdom, Playwright (Chromium). Версии фиксируются точно в `package.json` при установке.
+**Tech Stack:** Vite (последний стабильный 6.x/7.x), `@supabase/supabase-js` 2.x, TipTap 3.x (`@tiptap/core`, `@tiptap/starter-kit`, `@tiptap/extension-text-style` (TextStyleKit), `@tiptap/extension-text-align`, `@tiptap/extension-image`, `@tiptap/extension-youtube`, `@tiptap/extension-drag-handle`), DOMPurify 3.x, Vitest + jsdom, Playwright (Chromium). Версии фиксируются точно в `package.json` при установке.
 
 **Spec:** `docs/superpowers/specs/2026-11-30-portia-charter-rebuild-design.md`
 
@@ -39,11 +39,11 @@
 **Files:**
 - Create: `package.json` (переписать), `vite.config.js`, `vitest.config.js`, `src/config.js`, `src/data/content-model.js`, `src/data/sanitize.js`, `tests/unit/content-model.test.js`, `tests/unit/sanitize.test.js`, `.gitignore` (добавить `dist/`, `tests/fixtures/live/`, `test-results/`, `playwright-report/`)
 - Move to `public/`: `pfp/`, `assets/`, `Portia.png`, `Portia2.png`, `Плац.png`, `Postroenie.jpg`, `favicon.svg`
-- Delete: `script.js`, `styles.css`, `legacy.css`, `content-editor.*`, `editor-*.{js,mjs}`, `charter-theme.js`, `supabase-data.js`, `firebase-ranking.js`, `sections/`, `portia-charter-2026-11-03.json`, `tests/*.test.mjs`, `.vscode/` (оставить `docs/`, `supabase/`)
+- Delete: `script.js`, `styles.css`, `legacy.css`, `content-editor.*`, `editor-*.{js,mjs}`, `charter-theme.js`, `supabase-data.js`, `sections/`, `portia-charter-2026-11-03.json`, `tests/*.test.mjs`, `.vscode/` (оставить `docs/`, `supabase/`)
 
 **Interfaces:**
 - Produces:
-  - `src/config.js`: `export const SUPABASE_URL, SUPABASE_KEY, OWNER_EMAIL, FIREBASE_CONFIG` (значения из старых `supabase-data.js` / `firebase-ranking.js`), `export const LOAD_TIMEOUT_MS = 6000`.
+  - `src/config.js`: `export const SUPABASE_URL, SUPABASE_KEY, OWNER_EMAIL` (значения из старого `supabase-data.js`), `export const LOAD_TIMEOUT_MS = 6000`.
   - `parseSections(content: object): Array<{id:string,label:string,num:string}>` — из `__sections`; при пустом/битом — по ключам `page\d+` в числовом порядке, label = `Раздел N`; `num` всегда двузначный по позиции.
   - `pagesOf(content): Record<string,string>` — только строковые `page*`.
   - `buildContent(pages: Record<string,string>, sections): object` — `{...pages, __sections: JSON.stringify(sections)}`, без `__styles`.
@@ -71,13 +71,17 @@ test('strips scripts, handlers, js urls, foreign iframes', () => {
   const out = sanitizeCharterHtml('<p onclick="x">a</p><script>1</script><a href="javascript:alert(1)">l</a><iframe src="https://evil.example"></iframe><img src=x onerror=1>');
   expect(out).not.toMatch(/script|onclick|onerror|javascript:|evil/);
 });
-test('keeps youtube-nocookie/youtube embeds, charter classes, safe inline styles, secret trigger', () => {
-  const out = sanitizeCharterHtml('<iframe src="https://www.youtube-nocookie.com/embed/abc"></iframe><span class="rank-hrs" style="color:#ff0000;position:fixed">r</span><h2 class="block-title" data-open-secret-game>7</h2>');
+test('keeps youtube-nocookie/youtube embeds, charter classes, safe inline styles', () => {
+  const out = sanitizeCharterHtml('<iframe src="https://www.youtube-nocookie.com/embed/abc"></iframe><span class="rank-hrs" style="color:#ff0000;position:fixed">r</span>');
   expect(out).toContain('youtube-nocookie.com/embed/abc');
   expect(out).toContain('class="rank-hrs"');
   expect(out).toContain('color:#ff0000');
   expect(out).not.toContain('position');
-  expect(out).toContain('data-open-secret-game');
+});
+test('secret game trigger is stripped, heading text kept', () => {
+  const out = sanitizeCharterHtml('<h2 class="block-title secret-game-trigger" data-open-secret-game>7</h2>');
+  expect(out).not.toContain('data-open-secret-game');
+  expect(out).toContain('7');
 });
 test('drops non-whitelisted classes but keeps text', () => {
   expect(sanitizeCharterHtml('<span class="formatted-content evil">t</span>')).toBe('<span>t</span>');
@@ -85,7 +89,7 @@ test('drops non-whitelisted classes but keeps text', () => {
 ```
 
 - [ ] **Step 2:** `npx vitest run tests/unit` → FAIL (модули не найдены).
-- [ ] **Step 3: Implement.** Белый список классов: `content-block block-title block-text brand-green green-title highlight-brand highlight-green highlight-orange highlight-purple highlight-red rank-lrs rank-jmrs rank-mrs rank-jhrs rank-hrs rank-prfs rank-ldrs tooltip tooltip-box tooltip-box-large doc-link content-list sub-list qualification-list leadership-grid leadership-card leader-photo leader-details media-width-50 media-width-75 media-width-100 media-align-left media-align-center media-align-right callout callout-note callout-warning callout-danger secret-game-trigger dash-list`. Стили через хук `uponSanitizeAttribute`: разрешены только `color, background-color, font-size, font-weight, font-style, text-decoration, text-align, width, max-width, height` со значениями без `url(`/`expression`. `iframe` только с `src` на `https://www.youtube(-nocookie)?.com/embed/`. Ссылки `http(s):`/`mailto:`/относительные; `target=_blank` → `rel="noopener noreferrer"`.
+- [ ] **Step 3: Implement.** Белый список классов: `content-block block-title block-text brand-green green-title highlight-brand highlight-green highlight-orange highlight-purple highlight-red rank-lrs rank-jmrs rank-mrs rank-jhrs rank-hrs rank-prfs rank-ldrs tooltip tooltip-box tooltip-box-large doc-link content-list sub-list qualification-list leadership-grid leadership-card leader-photo leader-details media-width-50 media-width-75 media-width-100 media-align-left media-align-center media-align-right callout callout-note callout-warning callout-danger dash-list`. Стили через хук `uponSanitizeAttribute`: разрешены только `color, background-color, font-size, font-weight, font-style, text-decoration, text-align, width, max-width, height` со значениями без `url(`/`expression`. `iframe` только с `src` на `https://www.youtube(-nocookie)?.com/embed/`. Ссылки `http(s):`/`mailto:`/относительные; `target=_blank` → `rel="noopener noreferrer"`.
 - [ ] **Step 4:** `npx vitest run tests/unit` → PASS.
 - [ ] **Step 5: Commit** `git commit -m "Каркас Vite, модель данных устава и очистка HTML"`
 
@@ -127,7 +131,7 @@ test('drops non-whitelisted classes but keeps text', () => {
 - Consumes: Task 2 `Charter`, `createCharterStore`; Task 1 `sanitizeCharterHtml`.
 - Produces (`render.js`):
   - `mountCharter(root: Document, charter: Charter) → view` с методами `view.show(id: string)`, `view.update(charter: Charter)` (перерисовка навигации; текущий раздел перерисовывается на месте с сохранением `scrollTop`; если раздел удалён — первый), `view.currentId(): string`.
-  - Событие `document` `charter:section-shown` `{detail:{id}}` (нужно игре и редактору).
+  - Событие `document` `charter:section-shown` `{detail:{id}}` (нужно редактору).
 - Перенос из старого `script.js` (git history, коммит `c1ba113`): `addButtonWebs`, `addNavigationWeb`, `SpiderWalker`, `scheduleIdleWeb`, `captureCurrentSheet`/`turnPaper` — поведение то же, цвета из токенов.
 - Шрифты: `<link>` Google Fonts в `index.html` — IBM Plex Mono 400/500/600/700, Golos Text 400/500/600/700, `display=swap`.
 - `content.css`: все смысловые классы из белого списка Task 1 в новой палитре; `.block-text > p { margin: 0 }` (TipTap оборачивает строки в `<p>`); `ul.dash-list, ul.content-list` — маркер «—»; `.callout-*` — фон-плашка с левой полосой (`--teal`, `--warning`, `--danger`), радиус 7px.
@@ -167,18 +171,9 @@ test('drops non-whitelisted classes but keeps text', () => {
 - [ ] **Step 4:** `npx vitest run && npx playwright test tests/e2e/boot.spec.js` → PASS.
 - [ ] **Step 5: Commit** `"Заставка с пауком, резервная копия и экран ошибки"`
 
-### Task 5: Секретная мини-игра
+### Task 5: Секретная мини-игра — удалена
 
-**Files:**
-- Create: `src/game/secret-shooter.js`, `src/game/ranking.js`, `src/styles/game.css`, `tests/e2e/game.spec.js`
-- Modify: `src/main.js`
-
-**Interfaces:**
-- Consumes: `view` (Task 3), событие клика по `[data-open-secret-game]`.
-- Produces: `initSecretGame(view)`. Перенос `SecretShooter`, `gameAudio`, `openSecretGame/closeSecretGame`, `renderLeaderboard` из старого `script.js` и `firebase-ranking.js` (коллекция `portiaScores`, ключи localStorage прежние). Firebase грузится динамически при первом открытии игры. Триггер открывается и с клавиатуры (Enter/Space), т.к. sanitize/рендер даёт ему `tabindex="0" role="button" aria-label="Открыть секретный режим"`.
-
-- [ ] **Step 1:** e2e `opens game from section 7 title by click and Enter, Escape returns to section` → FAIL.
-- [ ] **Step 2:** implement; **Step 3:** PASS; **Step 4: Commit** `"Перенести секретную игру"`
+Решение владельца (2026-11-30): секретная мини-игра вырезана полностью, вместо переноса. Удалено: триггер `data-open-secret-game` и класс `secret-game-trigger` (whitelist и `ADD_ATTR` в sanitize, теперь атрибут вычищается, текст заголовка остаётся), стили триггера в `content.css`, `FIREBASE_CONFIG` из `src/config.js`, зависимость Firebase, ассеты `Laser-shot1.mp3`, `laser-shot2.mp3`, `pistol-minigame.png`, `uru-minigame.png`. Модули `src/game/*`, `game.css`, `tests/e2e/game.spec.js` не создаются.
 
 ### Task 6: Схема редактора для всех элементов устава
 
@@ -195,11 +190,10 @@ test('drops non-whitelisted classes but keeps text', () => {
   - Узлы: `ContentBlock` (`div.content-block`, content `block+`), `BlockText` (`div.block-text`, content `block+`, сохраняет доп. класс `qualification-list`), `Callout` (`div.callout.callout-{note|warning|danger}`, attr `variant`).
   - `Tooltip` — inline atom: parse `span.tooltip` → attrs `{ labelHtml, boxHtml, large }` (innerHTML частей, `sanitizeCharterHtml`); render — исходная структура; редактируется диалогом (Task 7).
   - `LeadershipGrid` (`div.leadership-grid`, content `leadershipCard*`) и `LeadershipCard` atom: attrs `{ photoSrc, photoAlt, detailsHtml }`; parse `article.leadership-card` (фото из `.leader-photo img` либо пусто → заглушка «Фото»); render `<article class="leadership-card"><div class="leader-photo"><img…></div><div class="leader-details">…</div></article>`.
-  - Заголовок с `data-open-secret-game` → атрибут `secretTrigger: true`, render добавляет `data-open-secret-game tabindex="0" role="button" aria-label="Открыть секретный режим"`.
   - Пустые `span` без классов/стилей и класс `formatted-content info-document-copy` не сохраняются (текст остаётся).
 
 - [ ] **Step 1: Write failing tests**
-  - unit: `tooltip survives roundtrip` (`<span class="tooltip"><span class="highlight-green"><strong>Устный</strong></span><span class="tooltip-box"><strong>Замечание:</strong><br>• a</span></span>` → после `roundTrip` содержит `class="tooltip"`, `class="tooltip-box"`, `Замечание:`); `leadership card keeps photo and details`; `placeholder card without photo survives`; `dash list stays dash` (`ul.content-list` → `class="dash-list"`); `rank class survives`; `inline color/background/size/weight survive`; `secret trigger gets a11y attrs`; `roundTrip is idempotent` (`roundTrip(roundTrip(x)) === roundTrip(x)` для каждого раздела фикстуры).
+  - unit: `tooltip survives roundtrip` (`<span class="tooltip"><span class="highlight-green"><strong>Устный</strong></span><span class="tooltip-box"><strong>Замечание:</strong><br>• a</span></span>` → после `roundTrip` содержит `class="tooltip"`, `class="tooltip-box"`, `Замечание:`); `leadership card keeps photo and details`; `placeholder card without photo survives`; `dash list stays dash` (`ul.content-list` → `class="dash-list"`); `rank class survives`; `inline color/background/size/weight survive`; `roundTrip is idempotent` (`roundTrip(roundTrip(x)) === roundTrip(x)` для каждого раздела фикстуры).
   - e2e `roundtrip.spec.js`: для каждого раздела из `tests/fixtures/live/charter.json` — скриншот листа с исходным HTML и с `roundTrip(html)`; `expect(diffRatio).toBeLessThan(0.01)` (сравнение через `pixelmatch` или `toHaveScreenshot` с маской на анимации, анимации выключены).
 - [ ] **Step 2:** run → FAIL. **Step 3:** implement. **Step 4:** PASS для всех 8 разделов (при несовпадении — чинить схему/`content.css`, не тест).
 - [ ] **Step 5: Commit** `"Схема TipTap для всех элементов устава"`
