@@ -151,6 +151,24 @@ describe('roundTrip сохраняет элементы устава', () => {
 });
 
 describe('команды схемы', () => {
+  test('tooltip text is derived safely from an unsanitized labelHtml attribute', () => {
+    const editor = new Editor({
+      element: null,
+      extensions: charterExtensions(),
+      content: {
+        type: 'doc',
+        content: [{
+          type: 'paragraph',
+          content: [{ type: 'tooltip', attrs: { labelHtml: '<img src=x onerror="window.__pwned=1">X', boxHtml: 'b' } }],
+        }],
+      },
+    });
+    expect(editor.getText()).toContain('X');
+    expect(window.__pwned).toBeUndefined();
+    expect(editor.getHTML()).not.toContain('onerror');
+    editor.destroy();
+  });
+
   test('setFontWeight sets font-weight on the selection', () => {
     const editor = editorWith('<p>abc</p>');
     editor.chain().setTextSelection({ from: 1, to: 4 }).setFontWeight('800').run();

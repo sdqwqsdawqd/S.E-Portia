@@ -1,6 +1,6 @@
 // Подсказка: `span.tooltip` = подпись + `span.tooltip-box` (всплывающий текст). Правится диалогом целиком.
 import { Node } from '@tiptap/core';
-import { cleanInnerHtml, elementWithHtml } from './html-fragment.js';
+import { cleanInnerHtml, elementWithHtml, textOfHtml } from './html-fragment.js';
 
 function boxOf(element) {
   return Array.from(element.children).find((child) => child.classList.contains('tooltip-box'))
@@ -47,8 +47,6 @@ export const Tooltip = Node.create({
   },
 
   renderText({ node }) {
-    const div = document.createElement('div');
-    div.innerHTML = node.attrs.labelHtml;
-    return div.textContent;
+    return textOfHtml(node.attrs.labelHtml);
   },
 });

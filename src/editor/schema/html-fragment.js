@@ -15,3 +15,12 @@ export function elementWithHtml(tag, attrs, html) {
   el.innerHTML = sanitizeCharterHtml(html ?? '');
   return el;
 }
+
+/**
+ * Текст HTML-кусочка. Атрибуты атомов могут прийти мимо разбора (диалог, JSON), поэтому сначала
+ * санитайзер, а разбор — в инертном документе DOMParser (он не грузит картинки и не запускает обработчики).
+ */
+export function textOfHtml(html) {
+  const doc = new window.DOMParser().parseFromString(sanitizeCharterHtml(html ?? ''), 'text/html');
+  return doc.body.textContent ?? '';
+}
