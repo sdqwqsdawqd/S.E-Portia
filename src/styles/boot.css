@@ -15,7 +15,7 @@
   opacity: 1;
   visibility: visible;
   /* Страховка на случай, если JS не отработал: заставка уходит сама. */
-  animation: boot-failsafe 220ms ease 9s forwards;
+  animation: boot-failsafe 220ms ease 14s forwards;
 }
 
 .boot-screen[hidden] {

@@ -66,24 +66,39 @@ function scheduleBackupRetry() {
   }, testHook?.backupRetryMs ?? BACKUP_RETRY_MS);
 }
 
+function failToError() {
+  boot.setDataStatus('error');
+  setState('error');
+  return boot.showError(() => {
+    setState('loading');
+    return loadAndShow();
+  });
+}
+
 async function loadAndShow() {
   let charter;
   try {
     charter = await store.load({ timeoutMs: loadTimeoutMs });
   } catch {
-    boot.setDataStatus('error');
-    setState('error');
-    await boot.showError(() => {
-      setState('loading');
-      return loadAndShow();
-    });
+    await failToError();
+    return;
+  }
+  let mounted;
+  try {
+    if (testHook?.failMountOnce) {
+      testHook.failMountOnce = false;
+      throw new Error('mount_failed');
+    }
+    // Лист собирается под заставкой, чтобы её растворение сразу открывало устав.
+    mounted = mountCharter(document, charter);
+  } catch {
+    await failToError();
     return;
   }
   boot.setDataStatus(charter.source === 'backup' ? 'backup' : 'ok');
   boot.clearError();
   shownRevision = charter.revision;
-  // Лист собирается под заставкой, чтобы её растворение сразу открывало устав.
-  view = mountCharter(document, charter);
+  view = mounted;
   await boot.finish();
   setState('ready');
   applyPending();
@@ -104,4 +119,4 @@ async function start() {
 
 if (testHook) testHook.emitUpdate = (charter) => handleUpdate(charter);
 
-start();
+start().catch(() => { failToError().catch(() => {}); });

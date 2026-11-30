@@ -151,4 +151,18 @@ test.describe('заставка и загрузка', () => {
     await expect(frame.locator(HEADING).first()).toBeVisible();
     await expect(frame.locator('.boot-screen')).toBeHidden();
   });
+
+  test('mount failure shows the error panel with retry', async ({ page }) => {
+    await tune(page, { failMountOnce: true });
+    await mockBackup(page, null);
+    await mockSupabase(page, fixture);
+    await page.goto('./');
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('Устав временно недоступен', { timeout: 10000 });
+    await expect(page.locator('html')).toHaveAttribute('data-charter-state', 'error');
+    await expect(page.locator('.boot-screen')).toBeHidden();
+    await alert.getByRole('button', { name: 'Повторить' }).click();
+    await expect(page.locator(HEADING).first()).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-charter-state', 'ready');
+  });
 });
