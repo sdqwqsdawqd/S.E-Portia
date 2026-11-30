@@ -10,6 +10,8 @@ import { openHistoryPanel } from './history-panel.js';
 import { nextSectionId } from '../data/content-model.js';
 import { createPageBreaks } from './page-breaks.js';
 import { shortcutOf } from './shortcuts.js';
+import { MultiSelect } from './multi-select.js';
+import { openImageMenu, closeImageMenu } from './image-menu.js';
 
 const STATUS_SAVED = 'Сохранено';
 const statusDirty = (count) => `● Не сохранено: ${count}`;
@@ -71,6 +73,7 @@ export function mountEditor({ store, view, charter }) {
 
   const extensions = [
     ...charterExtensions(),
+    MultiSelect,
     DragHandle.configure({
       render: () => {
         const handle = el('div', 'drag-handle');
@@ -208,6 +211,13 @@ export function mountEditor({ store, view, charter }) {
       editorProps: {
         attributes: { class: 'charter-editor', 'aria-label': 'Текст раздела', spellcheck: 'true' },
         handleDoubleClickOn: (_view, _pos, node, nodePos) => openNodeDialog(node, nodePos),
+        // Клик по картинке — меню «Заменить ▾».
+        handleClickOn: (pmView, _pos, node, nodePos, _event, direct) => {
+          if (!direct || node.type.name !== 'image' || !editor?.isEditable) return false;
+          const anchor = pmView.nodeDOM(nodePos);
+          if (anchor) openImageMenu(editor, nodePos, anchor, { store });
+          return false;
+        },
       },
     });
     editor = instance;
@@ -399,6 +409,7 @@ export function mountEditor({ store, view, charter }) {
     doc.removeEventListener('charter:section-shown', onShown);
     window.removeEventListener('beforeunload', onBeforeUnload);
     window.removeEventListener('keydown', onShortcut, true);
+    closeImageMenu();
     editor?.destroy();
     editor = null;
     dock.remove();
