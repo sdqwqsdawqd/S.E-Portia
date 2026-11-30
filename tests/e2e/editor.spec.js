@@ -150,9 +150,9 @@ test.describe('редактор устава', () => {
     expect(html).toContain('<span class="rank-ldrs">Аналитик</span>');
 
     await page.getByRole('button', { name: 'Предпросмотр' }).click();
-    const box = page.locator('#right-page-content .tooltip-box').first();
+    const box = page.locator('#right-page-content .a4-preview .tooltip-box').first();
     await expect(box).toBeHidden();
-    await page.locator('#right-page-content .tooltip').first().hover();
+    await page.locator('#right-page-content .a4-preview .tooltip').first().hover();
     await expect(box).toBeVisible();
     await expect(box).toHaveText('Объяснение термина');
   });

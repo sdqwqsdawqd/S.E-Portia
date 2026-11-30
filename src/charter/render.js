@@ -100,12 +100,17 @@ export function mountCharter(root, charter) {
     });
   }
 
-  function layout(section) {
+  /** Разбивка HTML раздела на страницы (та же для посетителя, предпросмотра и пунктира редактора). */
+  function paginate(section, html) {
     const metrics = measureMetrics(doc, section);
     const host = measureHost(doc, metrics.width);
-    const { pages } = paginateSection(sanitizeCharterHtml(state.pages[section.id] ?? ''), {
+    return paginateSection(sanitizeCharterHtml(html ?? ''), {
       doc, measureHost: host, firstHeight: metrics.firstHeight, pageHeight: metrics.pageHeight,
     });
+  }
+
+  function layout(section) {
+    const { pages } = paginate(section, state.pages[section.id]);
     renderPages(content, { pages, section, revision: state.revision });
     // Подсказки доступны с клавиатуры и по касанию (iOS): tabindex добавляется при показе, в текст устава не попадает.
     content.querySelectorAll('.tooltip').forEach((tip) => tip.setAttribute('tabindex', '0'));
@@ -224,6 +229,28 @@ export function mountCharter(root, charter) {
       if (section) renderSection(section);
     },
     editHost: () => content.querySelector('.a4-page.is-editing .a4-body'),
+    /** Где в длинном листе редактора начнутся страницы 2, 3, … для данного HTML. */
+    measureBreaks(html) {
+      const section = state.sections.find((s) => s.id === currentId);
+      return section ? paginate(section, html).breakTops : [];
+    },
+    /** Предпросмотр: настоящие страницы поверх скрытого (не уничтоженного) листа редактора; null — убрать. */
+    renderPreview(html) {
+      content.querySelectorAll('.a4-preview').forEach((node) => node.remove());
+      const sheet = content.querySelector('.a4-page.is-editing');
+      if (html === null) {
+        if (sheet) sheet.hidden = false;
+        return;
+      }
+      const section = state.sections.find((s) => s.id === currentId);
+      if (!section) return;
+      const box = doc.createElement('div');
+      box.className = 'a4-preview paper-pages';
+      renderPages(box, { pages: paginate(section, html).pages, section, revision: state.revision });
+      box.querySelectorAll('.tooltip').forEach((tip) => tip.setAttribute('tabindex', '0'));
+      if (sheet) sheet.hidden = true;
+      content.appendChild(box);
+    },
     relayout: scheduleRelayout,
   };
 }

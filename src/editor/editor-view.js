@@ -8,6 +8,7 @@ import { cardDialog, confirmDialog, imageDialog, linkDialog, tooltipDialog } fro
 import { openSectionsPanel } from './sections-panel.js';
 import { openHistoryPanel } from './history-panel.js';
 import { nextSectionId } from '../data/content-model.js';
+import { createPageBreaks } from './page-breaks.js';
 
 const STATUS_SAVED = 'Сохранено';
 const STATUS_DIRTY = 'Есть несохранённые изменения';
@@ -51,6 +52,11 @@ export function mountEditor({ store, view, charter }) {
   const paper = doc.getElementById('paperStack');
   // Лист редактора — одна длинная страница A4; view отдаёт её область текста.
   const sheetHost = () => view.editHost?.() ?? doc.getElementById('right-page-content');
+  const breaks = createPageBreaks({
+    getHost: sheetHost,
+    getHtml: () => editor?.getHTML() ?? '',
+    measureBreaks: (source) => view.measureBreaks?.(source) ?? [],
+  });
 
   let base = charter; // последняя сохранённая (или загруженная) версия
   const edits = new Map(); // id раздела → { html, baseline } (baseline null — раздела нет в base)
@@ -202,6 +208,7 @@ export function mountEditor({ store, view, charter }) {
       if (editor !== instance || !entry) return;
       entry.html = instance.getHTML();
       emitChange();
+      breaks.refresh();
     });
     instance.on('transaction', () => {
       if (editor !== instance) return;
@@ -210,6 +217,8 @@ export function mountEditor({ store, view, charter }) {
     });
     toolbar.refresh();
     refreshBar();
+    breaks.refreshNow();
+    if (preview) view.renderPreview?.(instance.getHTML());
   }
 
   function setPreview(on) {
@@ -222,6 +231,8 @@ export function mountEditor({ store, view, charter }) {
     previewButton.title = on ? 'Вернуться к правке' : 'Предпросмотр: как видит посетитель';
     title.textContent = on ? 'Предпросмотр' : 'Редактор';
     editor?.setEditable(!on && !busy);
+    view.renderPreview?.(on ? editor?.getHTML() ?? '' : null);
+    if (!on) breaks.refreshNow();
   }
 
   /** Лист и меню разделов показывают текущее состояние редактора (имена, порядок, новые разделы). */
@@ -345,6 +356,8 @@ export function mountEditor({ store, view, charter }) {
     editor = null;
     dock.remove();
     html.classList.remove('is-editing', 'is-preview');
+    breaks.destroy();
+    view.renderPreview?.(null);
     view.setMode?.('read');
   }
 

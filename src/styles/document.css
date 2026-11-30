@@ -213,3 +213,34 @@
     zoom: calc(1 / var(--sheet-zoom));
   }
 }
+
+/* Пунктир будущего разрыва страницы на листе редактора. */
+.a4-break {
+  position: absolute;
+  left: -92px;
+  right: -64px;
+  height: 0;
+  border-top: 1px dashed rgba(26, 35, 33, 0.35);
+  pointer-events: none;
+  user-select: none;
+  z-index: 3;
+}
+
+.a4-break span {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 10px;
+  background: var(--paper);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: rgba(26, 35, 33, 0.55);
+}
+
+.a4-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
