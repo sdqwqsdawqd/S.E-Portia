@@ -1,5 +1,6 @@
 // Менеджер разделов: переименовать, переставить, добавить, удалить. Правки сразу видны в меню,
 // в устав попадают обычным «Сохранить».
+import { showUndoToast } from './undo-toast.js';
 import { confirmDialog, openDialog } from './dialogs.js';
 
 function el(tag, className, text) {
@@ -54,7 +55,15 @@ export function openSectionsPanel(session) {
       confirmLabel: 'Удалить',
       danger: true,
     });
-    if (ok) session.removeSection(section.id);
+    if (ok) {
+      const snapshot = session.removeSection(section.id);
+      if (snapshot) {
+        showUndoToast(document, {
+          text: `Удалено: раздел «${section.label}»`,
+          onUndo: () => session.restoreSection(snapshot),
+        });
+      }
+    }
     render({ id: ok ? null : section.id, action: 'delete' });
   }
 

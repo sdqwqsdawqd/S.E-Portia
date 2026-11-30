@@ -1091,3 +1091,27 @@ html.is-history .editor-toolbar {
     display: none;
   }
 }
+
+/* Плашка «Удалено · Вернуть». */
+.undo-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px 10px 16px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(0, 188, 166, 0.35);
+  border-radius: 10px;
+  background: #0c1715;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  color: #e6f1ee;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.undo-toast-action {
+  color: var(--teal);
+}

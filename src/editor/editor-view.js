@@ -9,9 +9,10 @@ import { openSectionsPanel } from './sections-panel.js';
 import { openHistoryPanel } from './history-panel.js';
 import { nextSectionId } from '../data/content-model.js';
 import { createPageBreaks } from './page-breaks.js';
+import { shortcutOf } from './shortcuts.js';
 
 const STATUS_SAVED = 'Сохранено';
-const STATUS_DIRTY = 'Есть несохранённые изменения';
+const statusDirty = (count) => `● Не сохранено: ${count}`;
 export const NEW_SECTION_LABEL = 'Новый раздел';
 export const NEW_SECTION_HTML = '<div class="content-block"><h2 class="block-title">Новый раздел</h2><div class="block-text"><p></p></div></div>';
 
@@ -138,6 +139,15 @@ export function mountEditor({ store, view, charter }) {
     return Object.keys(getChangedPages()).length > 0 || deleted.size > 0 || sectionsKey(sections) !== sectionsKey(base.sections);
   }
 
+  /** Изменённые (и добавленные) разделы + удалённые + 1, если у общих разделов другие названия или порядок. */
+  function changeCount() {
+    const baseIds = new Set(base.sections.map((s) => s.id));
+    const ids = new Set(sections.map((s) => s.id));
+    const listChanged = sectionsKey(sections.filter((s) => baseIds.has(s.id)))
+      !== sectionsKey(base.sections.filter((s) => ids.has(s.id)));
+    return Object.keys(getChangedPages()).length + deleted.size + (listChanged ? 1 : 0);
+  }
+
   /** Все разделы для сохранения: сохранённые + правки, без удалённых. */
   function getPages() {
     const pages = { ...base.pages, ...getChangedPages() };
@@ -147,7 +157,7 @@ export function mountEditor({ store, view, charter }) {
 
   function refreshBar() {
     const dirty = isDirty();
-    status.textContent = statusNote?.text ?? (dirty ? STATUS_DIRTY : STATUS_SAVED);
+    status.textContent = statusNote?.text ?? (dirty ? statusDirty(changeCount()) : STATUS_SAVED);
     status.classList.toggle('is-dirty', dirty && statusNote?.kind !== 'error');
     status.classList.toggle('is-error', statusNote?.kind === 'error');
     status.classList.toggle('is-busy', statusNote?.kind === 'saving');
@@ -258,14 +268,30 @@ export function mountEditor({ store, view, charter }) {
   }
 
   /** Убирает раздел из устава (после сохранения). Последний раздел не удаляется. */
+  /** Удаляет раздел; возвращает снимок для «Вернуть» (или false). */
   function removeSection(id) {
-    if (sections.length <= 1 || !sections.some((s) => s.id === id)) return false;
+    const index = sections.findIndex((s) => s.id === id);
+    if (sections.length <= 1 || index < 0) return false;
+    const snapshot = { section: { ...sections[index] }, index, entry: edits.get(id) ?? null };
     sections = renumber(sections.filter((s) => s.id !== id));
     edits.delete(id);
     if (Object.hasOwn(base.pages, id)) deleted.add(id);
     syncView();
     emitChange();
-    return true;
+    return snapshot;
+  }
+
+  /** Возвращает удалённый раздел на прежнее место с его текстом. */
+  function restoreSection(snapshot) {
+    const { section, index, entry } = snapshot;
+    if (sections.some((s) => s.id === section.id)) return;
+    const list = [...sections];
+    list.splice(Math.min(index, list.length), 0, { ...section });
+    sections = renumber(list);
+    deleted.delete(section.id);
+    if (entry) edits.set(section.id, entry);
+    syncView();
+    emitChange();
   }
 
   /**
@@ -332,6 +358,26 @@ export function mountEditor({ store, view, charter }) {
   doc.addEventListener('charter:section-shown', onShown);
   window.addEventListener('beforeunload', onBeforeUnload);
 
+  // Ctrl+S / Ctrl+Z / Ctrl+Y (и Shift) по физическим кнопкам; при открытом диалоге клавиши редактора молчат.
+  function onShortcut(event) {
+    const action = shortcutOf(event);
+    if (!action) return;
+    if (action === 'save') event.preventDefault();
+    if (doc.querySelector('[role="dialog"][aria-modal="true"]')) return;
+    const field = event.target?.closest?.('input, textarea, select');
+    if (action !== 'save' && field) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (action === 'save') {
+      if (!busy) doc.dispatchEvent(new CustomEvent('editor:save-request', { detail: { session } }));
+      return;
+    }
+    if (preview || busy || !editor) return;
+    if (action === 'undo') editor.chain().focus().undo().run();
+    else editor.chain().focus().redo().run();
+  }
+  window.addEventListener('keydown', onShortcut, true);
+
   /** Новая сохранённая версия: правки сбрасываются, текущий лист остаётся, если совпадает с ней. */
   function markSaved(next) {
     base = next;
@@ -352,6 +398,7 @@ export function mountEditor({ store, view, charter }) {
   function destroy() {
     doc.removeEventListener('charter:section-shown', onShown);
     window.removeEventListener('beforeunload', onBeforeUnload);
+    window.removeEventListener('keydown', onShortcut, true);
     editor?.destroy();
     editor = null;
     dock.remove();
@@ -368,6 +415,8 @@ export function mountEditor({ store, view, charter }) {
     setSections,
     addSection,
     removeSection,
+    restoreSection,
+    changeCount,
     applyChanges,
     setBusy,
     isBusy: () => busy,
