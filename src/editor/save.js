@@ -39,12 +39,13 @@ function draftOf(session) {
     pages: session.getChangedPages(),
     sections: session.getSections(),
     baseRevision: session.getCharter().revision,
+    baseSectionIds: session.getCharter().sections.map((s) => s.id),
   };
 }
 
 /** Немедленно кладёт правки в черновик: при любой неудаче сохранения они переживут перезагрузку. */
-function keepDraft(session) {
-  if (!session.isDirty()) return;
+function keepDraft(session, allowed = true) {
+  if (!allowed || !session.isDirty()) return;
   writeDraft(draftOf(session));
   flushDraft();
 }
@@ -89,13 +90,13 @@ export async function saveAll(session, store, hooks = {}) {
     if (!next || !next.sections?.length) throw new Error('empty_response');
     session.setBusy(false);
     session.markSaved(next);
-    clearDraft();
+    if (hooks.canWriteDraft?.() ?? true) clearDraft();
     session.setStatus('Сохранено');
     hooks.onSaved?.(next);
     return 'saved';
   } catch (error) {
     session.setBusy(false);
-    keepDraft(session);
+    keepDraft(session, hooks.canWriteDraft?.() ?? true);
     if (error instanceof ConflictError) {
       session.setStatus('Не сохранено: устав изменён в другом месте', 'error');
       hooks.onConflict?.();
@@ -120,6 +121,8 @@ export function createSaveController({ session, store, view }) {
   const doc = document;
   let banner = null;
   let latestRemote = null;
+  // Пока владелец не решил судьбу старого черновика, хранилище не трогаем: ни запись, ни удаление.
+  let draftResolved = true;
 
   function announceBase(charter) {
     doc.dispatchEvent(new CustomEvent('editor:base-changed', { detail: { charter } }));
@@ -160,7 +163,7 @@ export function createSaveController({ session, store, view }) {
     closeRevisionPreview();
     session.markSaved(latest);
     view.update(latest);
-    clearDraft();
+    if (draftResolved) clearDraft();
     onBaseChanged(latest);
     hideBanner();
     return true;
@@ -201,7 +204,9 @@ export function createSaveController({ session, store, view }) {
     });
   }
 
-  const save = () => saveAll(session, store, { onSaved: onBaseChanged, onConflict: conflictDialog, onAuth: authDialog });
+  const save = () => saveAll(session, store, {
+    onSaved: onBaseChanged, onConflict: conflictDialog, onAuth: authDialog, canWriteDraft: () => draftResolved,
+  });
 
   function showBanner(charter) {
     latestRemote = charter;
@@ -237,7 +242,11 @@ export function createSaveController({ session, store, view }) {
     return pagesChanged || key(draft.sections) !== key(charter.sections);
   }
 
-  /** При входе в редактор: есть черновик с правками → предложить восстановить. */
+  /**
+   * При входе в редактор: есть черновик с правками → предложить восстановить.
+   * Выбор обязателен (только «Восстановить» / «Удалить черновик» с подтверждением): отложенный черновик
+   * затёрла бы первая же правка новой сессии. До выбора хранилище черновика не меняется.
+   */
   function offerDraft() {
     const draft = readDraft();
     if (!draft) return null;
@@ -246,10 +255,17 @@ export function createSaveController({ session, store, view }) {
       clearDraft();
       return null;
     }
-    return openDialog({
+    draftResolved = false;
+    const resolve = () => {
+      draftResolved = true;
+      onChange(); // текущее состояние редактора теперь попадает в черновик
+    };
+    let api = null;
+    api = openDialog({
       title: `Восстановить черновик от ${dateTimeOf(draft.savedAt)}?`,
       submitLabel: 'Восстановить',
-      cancelLabel: 'Не сейчас',
+      cancelLabel: null,
+      dismissible: false,
       render: (form) => {
         paragraph(form, 'На этом устройстве остались несохранённые правки устава. Их можно вернуть в редактор и сохранить.');
         if (draft.baseRevision !== charter.revision) {
@@ -260,23 +276,45 @@ export function createSaveController({ session, store, view }) {
         }
       },
       onSubmit: () => {
-        session.applyChanges({ pages: draft.pages, sections: draft.sections });
+        draftResolved = true;
+        session.applyChanges({
+          pages: draft.pages,
+          sections: draft.sections,
+          // Черновик без списка (ранний формат): знал только свои разделы — чужие не удаляем.
+          knownIds: draft.baseSectionIds ?? draft.sections.map((s) => s.id),
+        });
+        resolve();
       },
       extra: [{
         label: 'Удалить черновик',
         danger: true,
-        onClick: () => { clearDraft(); },
+        onClick: () => {
+          confirmDialog({
+            title: 'Удалить черновик?',
+            text: 'Несохранённые правки из черновика пропадут навсегда — вернуть их будет нельзя.',
+            confirmLabel: 'Удалить черновик',
+            danger: true,
+          }).then((ok) => {
+            if (!ok) return;
+            clearDraft();
+            resolve();
+            api?.close();
+          });
+          return false;
+        },
       }],
     });
+    return api;
   }
 
   // Черновик — при каждом изменении (с задержкой), сразу — при уходе со страницы.
-  const onChange = () => {
+  function onChange() {
+    if (!draftResolved) return;
     if (session.isDirty()) writeDraft(draftOf(session));
     else clearDraft();
-  };
+  }
   const onRequest = () => { save(); };
-  const onLeave = () => flushDraft();
+  const onLeave = () => { if (draftResolved) flushDraft(); };
   doc.addEventListener('editor:change', onChange);
   doc.addEventListener('editor:save-request', onRequest);
   window.addEventListener('pagehide', onLeave);

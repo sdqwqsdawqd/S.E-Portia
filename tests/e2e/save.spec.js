@@ -172,15 +172,84 @@ test.describe('сохранение устава', () => {
     await expect(sheet(page)).toContainText('правки черновик');
     await expect(status(page)).toHaveText('Есть несохранённые изменения');
 
-    // «Удалить черновик» — больше не предлагается.
+    // «Удалить черновик» (с подтверждением) — больше не предлагается.
     await page.reload();
     await dialog(page, /Восстановить черновик/).getByRole('button', { name: 'Удалить черновик' }).click();
+    await dialog(page, 'Удалить черновик?').getByRole('button', { name: 'Удалить черновик' }).click();
     await expect(sheet(page)).not.toContainText('правки черновик');
     expect(await page.evaluate((key) => localStorage.getItem(key), DRAFT_KEY)).toBeNull();
     await page.reload();
     await expect(sheet(page)).toBeVisible();
     await page.waitForTimeout(300);
     await expect(dialog(page, /Восстановить черновик/)).toHaveCount(0);
+  });
+
+  test('unresolved draft offer is never overwritten or cleared', async ({ page }) => {
+    await openEditor(page);
+    await typeAt(page, 'Обычный текст', ' старый черновик');
+    await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), DRAFT_KEY)).toContain('старый черновик');
+    const stored = await page.evaluate((key) => localStorage.getItem(key), DRAFT_KEY);
+
+    await page.reload();
+    const offer = dialog(page, /Восстановить черновик/);
+    await expect(offer).toBeVisible();
+    // Отложить выбор нельзя: Esc и щелчок мимо диалог не закрывают, кнопки «Отмена» нет.
+    await page.keyboard.press('Escape');
+    await page.mouse.click(5, 5);
+    await expect(offer).toBeVisible();
+    await expect(offer.getByRole('button')).toHaveText(['Удалить черновик', 'Восстановить']);
+
+    // Чистое обновление по realtime (markSaved → editor:change без правок) черновик не трогает.
+    await page.evaluate((charter) => window.__portiaTest.emitUpdate(charter), remote(8, PAGE1));
+    await expect.poll(() => session(page, 'getCharter().revision')).toBe(8);
+    await page.waitForTimeout(1000);
+    expect(await page.evaluate((key) => localStorage.getItem(key), DRAFT_KEY)).toBe(stored);
+
+    // Отказ от удаления в подтверждении — черновик на месте, предложение остаётся.
+    await offer.getByRole('button', { name: 'Удалить черновик' }).click();
+    await dialog(page, 'Удалить черновик?').getByRole('button', { name: 'Отмена' }).click();
+    await expect(offer).toBeVisible();
+    expect(await page.evaluate((key) => localStorage.getItem(key), DRAFT_KEY)).toBe(stored);
+  });
+
+  test('stale draft keeps sections added remotely after its base', async ({ page }) => {
+    const three = [...SECTIONS, { id: 'page3', label: 'Добавлено в другом месте' }];
+    const PAGE3 = '<div class="content-block"><h2 class="block-title">Третий</h2><div class="block-text"><p>Чужой новый раздел</p></div></div>';
+    let current = snapshot(7);
+    const calls = await openEditor(page, { current: () => current });
+    await typeAt(page, 'Обычный текст', ' из черновика');
+    await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), DRAFT_KEY)).toContain('из черновика');
+
+    current = { ...snapshot(8, PAGE1, three), content: { ...snapshot(8, PAGE1, three).content, page3: PAGE3 } };
+    await page.reload();
+    await dialog(page, /Восстановить черновик/).getByRole('button', { name: 'Восстановить' }).click();
+    await expect(sheet(page)).toContainText('правки из черновика');
+    expect(await navLabels(page)).toEqual(['Начало', 'Правила', 'Добавлено в другом месте']);
+
+    await page.getByRole('button', { name: 'Сохранить' }).click();
+    await expect(status(page)).toHaveText('Сохранено');
+    const content = calls[0].p_content;
+    expect(JSON.parse(content.__sections).map((s) => s.id)).toEqual(['page1', 'page2', 'page3']);
+    expect(content.page3).toBe(PAGE3);
+    expect(content.page1).toContain('правки из черновика');
+  });
+
+  test('draft keeps a deletion made before the remote change', async ({ page }) => {
+    let current = snapshot(7);
+    const calls = await openEditor(page, { current: () => current });
+    await page.getByRole('button', { name: 'Разделы' }).click();
+    await dialog(page, 'Разделы').getByRole('button', { name: 'Удалить раздел «Правила»' }).click();
+    await dialog(page, 'Удалить раздел «Правила»?').getByRole('button', { name: 'Удалить' }).click();
+    await dialog(page, 'Разделы').getByRole('button', { name: 'Готово' }).click();
+    await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), DRAFT_KEY)).toBeTruthy();
+
+    current = snapshot(8);
+    await page.reload();
+    await dialog(page, /Восстановить черновик/).getByRole('button', { name: 'Восстановить' }).click();
+    expect(await navLabels(page)).toEqual(['Начало']);
+    await page.getByRole('button', { name: 'Сохранить' }).click();
+    await expect(status(page)).toHaveText('Сохранено');
+    expect(calls[0].p_content).not.toHaveProperty('page2');
   });
 
   test('add, rename, reorder, delete section persists in payload', async ({ page }) => {

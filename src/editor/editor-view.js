@@ -258,16 +258,25 @@ export function mountEditor({ store, view, charter }) {
   /**
    * Подставляет набор разделов (версия из истории, черновик) как несохранённые правки.
    * pages — HTML разделов (можно только изменённые), list — полный список разделов.
+   * knownIds (черновик) — разделы, которые были, когда шла правка: удаляются только они, если их нет в list;
+   * разделы, появившиеся позже (в другом месте), остаются в конце со своим текстом.
+   * Без knownIds (версия из истории) — устав становится ровно таким, как list.
    */
-  function applyChanges({ pages, sections: list }) {
+  function applyChanges({ pages, sections: list, knownIds = null }) {
     edits.clear();
     deleted.clear();
     const ids = new Set(list.map((s) => s.id));
+    const known = knownIds ? new Set(knownIds) : null;
     for (const [id, value] of Object.entries(pages)) {
       if (base.pages[id] !== value) edits.set(id, { html: value, baseline: base.pages[id] ?? null });
     }
-    for (const s of base.sections) if (!ids.has(s.id)) deleted.add(s.id);
-    sections = renumber(list);
+    const added = [];
+    for (const s of base.sections) {
+      if (ids.has(s.id)) continue;
+      if (!known || known.has(s.id)) deleted.add(s.id);
+      else added.push(s);
+    }
+    sections = renumber([...list, ...added]);
     syncView();
     emitChange();
   }

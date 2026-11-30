@@ -20,7 +20,7 @@ describe('draft', () => {
 
   it('draft roundtrip', () => {
     vi.setSystemTime(new Date('2026-11-30T10:00:00Z'));
-    writeDraft({ pages: PAGES, sections: SECTIONS, baseRevision: 45 });
+    writeDraft({ pages: PAGES, sections: SECTIONS, baseRevision: 45, baseSectionIds: ['page1', 'page2'] });
     // Запись с задержкой 800 мс: сразу в хранилище ничего нет.
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
     vi.advanceTimersByTime(799);
@@ -31,8 +31,14 @@ describe('draft', () => {
       pages: PAGES,
       sections: SECTIONS,
       baseRevision: 45,
+      baseSectionIds: ['page1', 'page2'],
       savedAt: Date.parse('2026-11-30T10:00:00Z'),
     });
+  });
+
+  it('draft without baseSectionIds is still read (baseSectionIds: null)', () => {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ version: 2, pages: PAGES, sections: SECTIONS, baseRevision: 1, savedAt: 1 }));
+    expect(readDraft().baseSectionIds).toBeNull();
   });
 
   it('debounce keeps only the last write', () => {
@@ -81,6 +87,9 @@ describe('draft', () => {
       JSON.stringify({ ...good, sections: [null] }),
       JSON.stringify({ ...good, baseRevision: '45' }),
       JSON.stringify({ ...good, savedAt: 'вчера' }),
+      JSON.stringify({ ...good, baseSectionIds: 'page1' }),
+      JSON.stringify({ ...good, baseSectionIds: ['evil'] }),
+      JSON.stringify({ ...good, baseSectionIds: [1] }),
     ];
     for (const raw of bad) {
       localStorage.setItem(DRAFT_KEY, raw);

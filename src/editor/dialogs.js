@@ -38,6 +38,7 @@ function button(label, className, type = 'button') {
  */
 export function openDialog({
   title, submitLabel = 'Готово', submitClass = 'is-primary', cancelLabel = 'Отмена', render, onSubmit, extra = [], onClose,
+  dismissible = true,
 }) {
   const opener = document.activeElement;
   const backdrop = document.createElement('div');
@@ -124,7 +125,7 @@ export function openDialog({
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      close();
+      if (dismissible) close();
       return;
     }
     if (event.key !== 'Tab') return;
@@ -145,7 +146,7 @@ export function openDialog({
   }
   document.addEventListener('keydown', onKey, true);
   backdrop.addEventListener('mousedown', (event) => {
-    if (event.target === backdrop) close();
+    if (event.target === backdrop && dismissible) close();
   });
 
   const firstInput = form.querySelector('input:not([type="file"]):not([type="checkbox"]), textarea, select') ?? submit;

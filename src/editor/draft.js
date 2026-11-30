@@ -30,8 +30,8 @@ function store(value) {
 }
 
 /** Запоминает черновик (запись в хранилище — через 800 мс после последнего вызова). */
-export function writeDraft({ pages, sections, baseRevision }) {
-  pending = { version: 2, pages, sections, baseRevision, savedAt: Date.now() };
+export function writeDraft({ pages, sections, baseRevision, baseSectionIds }) {
+  pending = { version: 2, pages, sections, baseRevision, baseSectionIds, savedAt: Date.now() };
   clearTimeout(timer);
   timer = setTimeout(flushDraft, DRAFT_DELAY_MS);
 }
@@ -65,10 +65,14 @@ export function readDraft() {
   if (!validPages(data.pages) || !validSections(data.sections)) return null;
   if (typeof data.baseRevision !== 'number' || !Number.isFinite(data.baseRevision)) return null;
   if (typeof data.savedAt !== 'number' || !Number.isFinite(data.savedAt)) return null;
+  // Разделы версии, от которой шла правка (в ранних черновиках поля нет).
+  const ids = data.baseSectionIds;
+  if (ids !== undefined && !(Array.isArray(ids) && ids.every((id) => typeof id === 'string' && PAGE_KEY.test(id)))) return null;
   return {
     pages: data.pages,
     sections: data.sections,
     baseRevision: data.baseRevision,
+    baseSectionIds: ids ?? null,
     savedAt: data.savedAt,
   };
 }
