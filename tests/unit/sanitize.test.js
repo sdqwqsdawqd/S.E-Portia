@@ -28,3 +28,8 @@ test('keeps relative and mailto links', () => {
   expect(out).toContain('href="#page2"');
   expect(out).toContain('mailto:a@b.c');
 });
+test('rejects css backslash escapes in style values', () => {
+  const out = sanitizeCharterHtml('<p style="background-color:u\\72l(https://x);color:red">t</p>');
+  expect(out).not.toMatch(/\\|https:\/\/x/);
+  expect(out).toContain('color:red');
+});

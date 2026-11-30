@@ -15,7 +15,7 @@ function cleanStyle(value) {
       const prop = decl.slice(0, i).trim().toLowerCase();
       const val = decl.slice(i + 1).trim();
       if (!ALLOWED_STYLES.has(prop) || !val) return '';
-      if (/url\s*\(|expression|javascript|[<>\@]/i.test(val)) return '';
+      if (/url\s*\(|expression|javascript|[<>\\@]/i.test(val)) return '';
       return `${prop}:${val}`;
     })
     .filter(Boolean)
