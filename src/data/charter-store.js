@@ -82,7 +82,10 @@ export function createCharterStore(client = createClient(SUPABASE_URL, SUPABASE_
     if (error) {
       const msg = error.message || '';
       if (error.code === '40001' || /revision_conflict/i.test(msg)) throw new ConflictError(msg || 'revision_conflict');
-      if (/owner_only|permission|policy/i.test(msg)) throw new AuthError(msg);
+      // owner_only / 42501 — не владелец; PGRST30x / «JWT expired» — истёк вход.
+      if (error.code === '42501' || /^PGRST30/.test(error.code || '') || /owner_only|permission|policy|jwt/i.test(msg)) {
+        throw new AuthError(msg || 'owner_only');
+      }
       throw new Error(msg || 'save_failed');
     }
     return fromRow(Array.isArray(data) ? data[0] : data);

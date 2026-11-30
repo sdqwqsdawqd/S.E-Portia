@@ -5,9 +5,18 @@ import { charterExtensions, htmlToDoc } from './schema/index.js';
 import { createToolbar } from './toolbar.js';
 import { closeColorPicker } from './color-picker.js';
 import { cardDialog, confirmDialog, imageDialog, linkDialog, tooltipDialog } from './dialogs.js';
+import { openSectionsPanel } from './sections-panel.js';
+import { openHistoryPanel } from './history-panel.js';
+import { nextSectionId } from '../data/content-model.js';
 
 const STATUS_SAVED = 'Сохранено';
 const STATUS_DIRTY = 'Есть несохранённые изменения';
+export const NEW_SECTION_LABEL = 'Новый раздел';
+export const NEW_SECTION_HTML = '<div class="content-block"><h2 class="block-title">Новый раздел</h2><div class="block-text"><p></p></div></div>';
+
+const pad = (n) => String(n).padStart(2, '0');
+const renumber = (list) => list.map((s, i) => ({ id: s.id, label: s.label, num: pad(i + 1) }));
+const sectionsKey = (list) => JSON.stringify(list.map((s) => [s.id, s.label]));
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -43,10 +52,14 @@ export function mountEditor({ store, view, charter }) {
   const paper = doc.querySelector('.paper');
 
   let base = charter; // последняя сохранённая (или загруженная) версия
-  const edits = new Map(); // id раздела → { html, baseline }
+  const edits = new Map(); // id раздела → { html, baseline } (baseline null — раздела нет в base)
+  let sections = renumber(charter.sections); // список разделов в редакторе (имена, порядок)
+  const deleted = new Set(); // разделы base, удалённые в редакторе
   let editor = null;
   let currentId = null;
   let preview = false;
+  let busy = false; // идёт сохранение: лист только для чтения
+  let statusNote = null; // { text, kind } — до следующей правки
 
   const extensions = [
     ...charterExtensions(),
@@ -87,6 +100,10 @@ export function mountEditor({ store, view, charter }) {
   redo.title = 'Повторить (Ctrl+Shift+Z)';
   const previewButton = barButton('Предпросмотр', 'editor-preview-toggle', () => setPreview(!preview));
   previewButton.setAttribute('aria-pressed', 'false');
+  const sectionsButton = barButton('Разделы', 'editor-only editor-panel-btn', () => openSectionsPanel(session), '≡');
+  sectionsButton.title = 'Разделы: добавить, переименовать, переставить, удалить';
+  const historyButton = barButton('История', 'editor-only editor-panel-btn', () => openHistoryPanel({ session, store }), '◷');
+  historyButton.title = 'История версий';
   const save = barButton('Сохранить', 'editor-only is-primary', () => {
     doc.dispatchEvent(new CustomEvent('editor:save-request', { detail: { session } }));
   });
@@ -95,7 +112,7 @@ export function mountEditor({ store, view, charter }) {
   const statusWrap = el('div', 'editor-bar-status');
   statusWrap.append(title, status);
   const actions = el('div', 'editor-bar-actions');
-  actions.append(undo, redo, previewButton, save, exit);
+  actions.append(undo, redo, previewButton, sectionsButton, historyButton, save, exit);
   bar.append(statusWrap, actions);
 
   const toolbar = createToolbar({ getEditor: () => editor, store });
@@ -104,26 +121,38 @@ export function mountEditor({ store, view, charter }) {
   html.classList.add('is-editing');
 
   // ---- Состояние ----
-  function isDirty() {
-    for (const entry of edits.values()) if (entry.html !== entry.baseline) return true;
-    return false;
+  function getChangedPages() {
+    const pages = {};
+    for (const [id, entry] of edits) if (entry.html !== entry.baseline) pages[id] = entry.html;
+    return pages;
   }
 
+  function isDirty() {
+    return Object.keys(getChangedPages()).length > 0 || deleted.size > 0 || sectionsKey(sections) !== sectionsKey(base.sections);
+  }
+
+  /** Все разделы для сохранения: сохранённые + правки, без удалённых. */
   function getPages() {
-    const pages = { ...base.pages };
-    for (const [id, entry] of edits) if (entry.html !== entry.baseline) pages[id] = entry.html;
+    const pages = { ...base.pages, ...getChangedPages() };
+    for (const id of deleted) delete pages[id];
     return pages;
   }
 
   function refreshBar() {
     const dirty = isDirty();
-    status.textContent = dirty ? STATUS_DIRTY : STATUS_SAVED;
-    status.classList.toggle('is-dirty', dirty);
-    undo.disabled = !editor?.can().undo();
-    redo.disabled = !editor?.can().redo();
+    status.textContent = statusNote?.text ?? (dirty ? STATUS_DIRTY : STATUS_SAVED);
+    status.classList.toggle('is-dirty', dirty && statusNote?.kind !== 'error');
+    status.classList.toggle('is-error', statusNote?.kind === 'error');
+    status.classList.toggle('is-busy', statusNote?.kind === 'saving');
+    undo.disabled = busy || !editor?.can().undo();
+    redo.disabled = busy || !editor?.can().redo();
+    save.disabled = busy;
+    sectionsButton.disabled = busy;
+    historyButton.disabled = busy;
   }
 
   function emitChange() {
+    statusNote = null;
     refreshBar();
     doc.dispatchEvent(new CustomEvent('editor:change', { detail: { dirty: isDirty(), sectionId: currentId } }));
   }
@@ -155,7 +184,7 @@ export function mountEditor({ store, view, charter }) {
       element: content,
       extensions,
       injectCSS: false,
-      editable: !preview,
+      editable: !preview && !busy,
       // Начальное содержимое — не шаг истории: Ctrl+Z не стирает раздел.
       content: htmlToDoc(schema, source).toJSON(),
       editorProps: {
@@ -167,8 +196,9 @@ export function mountEditor({ store, view, charter }) {
     const current = instance.getHTML();
     edits.set(id, { html: current, baseline: entry ? entry.baseline : current });
     instance.on('update', () => {
-      if (editor !== instance) return;
-      edits.get(id).html = instance.getHTML();
+      const entry = edits.get(id);
+      if (editor !== instance || !entry) return;
+      entry.html = instance.getHTML();
       emitChange();
     });
     instance.on('transaction', () => {
@@ -189,19 +219,82 @@ export function mountEditor({ store, view, charter }) {
     previewButton.textContent = on ? 'Вернуться к правке' : 'Предпросмотр';
     previewButton.title = on ? 'Вернуться к правке' : 'Предпросмотр: как видит посетитель';
     title.textContent = on ? 'Предпросмотр' : 'Редактор';
-    editor?.setEditable(!on);
+    editor?.setEditable(!on && !busy);
+  }
+
+  /** Лист и меню разделов показывают текущее состояние редактора (имена, порядок, новые разделы). */
+  function syncView() {
+    view.update({ ...base, pages: getPages(), sections: sections.map((s) => ({ ...s })) });
+  }
+
+  function setSections(list) {
+    sections = renumber(list);
+    syncView();
+    emitChange();
+  }
+
+  function addSection() {
+    const known = [...sections, ...base.sections, ...[...Object.keys(base.pages), ...edits.keys()].map((id) => ({ id }))];
+    const id = nextSectionId(known);
+    edits.set(id, { html: NEW_SECTION_HTML, baseline: null });
+    sections = renumber([...sections, { id, label: NEW_SECTION_LABEL }]);
+    syncView();
+    view.show(id);
+    emitChange();
+    return id;
+  }
+
+  /** Убирает раздел из устава (после сохранения). Последний раздел не удаляется. */
+  function removeSection(id) {
+    if (sections.length <= 1 || !sections.some((s) => s.id === id)) return false;
+    sections = renumber(sections.filter((s) => s.id !== id));
+    edits.delete(id);
+    if (Object.hasOwn(base.pages, id)) deleted.add(id);
+    syncView();
+    emitChange();
+    return true;
+  }
+
+  /**
+   * Подставляет набор разделов (версия из истории, черновик) как несохранённые правки.
+   * pages — HTML разделов (можно только изменённые), list — полный список разделов.
+   */
+  function applyChanges({ pages, sections: list }) {
+    edits.clear();
+    deleted.clear();
+    const ids = new Set(list.map((s) => s.id));
+    for (const [id, value] of Object.entries(pages)) {
+      if (base.pages[id] !== value) edits.set(id, { html: value, baseline: base.pages[id] ?? null });
+    }
+    for (const s of base.sections) if (!ids.has(s.id)) deleted.add(s.id);
+    sections = renumber(list);
+    syncView();
+    emitChange();
+  }
+
+  /** Пока идёт сохранение, лист и кнопки правки заблокированы: ничего не теряется между запросом и ответом. */
+  function setBusy(on) {
+    busy = on;
+    editor?.setEditable(!preview && !on);
+    refreshBar();
+  }
+
+  function setStatus(text, kind = 'info') {
+    statusNote = text ? { text, kind } : null;
+    refreshBar();
   }
 
   async function exitEditor() {
     if (isDirty()) {
       const ok = await confirmDialog({
         title: 'Выйти из редактора?',
-        text: 'Есть несохранённые изменения. Если выйти сейчас, они пропадут.',
+        text: 'Есть несохранённые изменения — в устав они не попадут. Черновик останется на этом устройстве, его можно будет восстановить при следующем входе.',
         confirmLabel: 'Выйти без сохранения',
       });
       if (!ok) return;
     }
     window.removeEventListener('beforeunload', onBeforeUnload);
+    doc.dispatchEvent(new CustomEvent('editor:exit'));
     const url = new URL(window.location.href);
     url.searchParams.delete('edit');
     window.location.assign(url.href);
@@ -220,6 +313,9 @@ export function mountEditor({ store, view, charter }) {
   /** Новая сохранённая версия: правки сбрасываются, текущий лист остаётся, если совпадает с ней. */
   function markSaved(next) {
     base = next;
+    sections = renumber(next.sections);
+    deleted.clear();
+    statusNote = null;
     const keep = editor && currentId && next.pages[currentId] === editor.getHTML();
     edits.clear();
     if (keep) {
@@ -242,6 +338,17 @@ export function mountEditor({ store, view, charter }) {
 
   const session = {
     getPages,
+    getChangedPages,
+    getSections: () => sections.map((s) => ({ ...s })),
+    setSections,
+    addSection,
+    removeSection,
+    applyChanges,
+    setBusy,
+    isBusy: () => busy,
+    setStatus,
+    dock,
+    view,
     isDirty,
     markSaved,
     destroy,

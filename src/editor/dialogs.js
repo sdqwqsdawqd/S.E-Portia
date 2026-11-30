@@ -36,7 +36,9 @@ function button(label, className, type = 'button') {
  * Модальный диалог. render(form, field) строит поля; onSubmit возвращает строку ошибки,
  * false (оставить открытым) или ничего (закрыть). onClose вызывается всегда.
  */
-export function openDialog({ title, submitLabel = 'Готово', render, onSubmit, extra = [], onClose }) {
+export function openDialog({
+  title, submitLabel = 'Готово', submitClass = 'is-primary', cancelLabel = 'Отмена', render, onSubmit, extra = [], onClose,
+}) {
   const opener = document.activeElement;
   const backdrop = document.createElement('div');
   backdrop.className = 'editor-dialog-backdrop';
@@ -67,16 +69,19 @@ export function openDialog({ title, submitLabel = 'Готово', render, onSubm
   const actions = document.createElement('div');
   actions.className = 'editor-dialog-actions';
   for (const item of extra) {
-    const el = button(item.label, `editor-btn ${item.danger ? 'is-danger' : ''}`);
+    const el = button(item.label, `editor-btn ${item.danger ? 'is-danger' : ''} ${item.className || ''}`.trim());
     el.addEventListener('click', () => {
       if (item.onClick() !== false) close();
     });
     actions.appendChild(el);
   }
-  const cancel = button('Отмена', 'editor-btn');
-  cancel.addEventListener('click', () => close());
-  const submit = button(submitLabel, 'editor-btn is-primary', 'submit');
-  actions.append(cancel, submit);
+  if (cancelLabel) {
+    const cancel = button(cancelLabel, 'editor-btn');
+    cancel.addEventListener('click', () => close());
+    actions.append(cancel);
+  }
+  const submit = button(submitLabel, `editor-btn ${submitClass}`.trim(), 'submit');
+  actions.append(submit);
   form.append(error, actions);
   dialog.append(heading, form);
   backdrop.appendChild(dialog);
@@ -113,6 +118,9 @@ export function openDialog({ title, submitLabel = 'Готово', render, onSubm
   });
 
   function onKey(event) {
+    // Диалог поверх диалога: клавиши обрабатывает только верхний.
+    const open = document.querySelectorAll('.editor-dialog-backdrop');
+    if (open[open.length - 1] !== backdrop) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
@@ -196,12 +204,13 @@ function addField(form, { label, type = 'text', value = '', options = [], hint, 
 }
 
 /** Подтверждение. */
-export function confirmDialog({ title, text, confirmLabel = 'Да' }) {
+export function confirmDialog({ title, text, confirmLabel = 'Да', danger = false }) {
   return new Promise((resolve) => {
     let answer = false;
     openDialog({
       title,
       submitLabel: confirmLabel,
+      submitClass: danger ? 'is-danger is-solid' : 'is-primary',
       render: (form) => {
         const p = document.createElement('p');
         p.className = 'editor-dialog-text';

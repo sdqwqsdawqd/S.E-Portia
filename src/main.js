@@ -47,15 +47,11 @@ async function handleUpdate(next) {
 }
 
 /**
- * Показывает новую версию устава. Пока в редакторе есть несохранённые правки, лист под ним
- * не перезаписывается (разбор конфликта — при сохранении).
+ * Показывает новую версию устава. В режиме редактора решает save.js: своя/старая версия не применяется,
+ * при несохранённых правках — только плашка «Есть более новая версия», без правок — применяется.
  */
 function applyCharter(charter) {
-  if (editorSession?.isDirty()) {
-    // Редактор узнаёт о новой версии; что с ней делать, решает сохранение (Task 8).
-    document.dispatchEvent(new CustomEvent('editor:remote-update', { detail: { charter } }));
-    return false;
-  }
+  if (editorSession && editorSession.receiveRemote(charter) !== 'apply') return false;
   shownRevision = charter.revision;
   shownCharter = charter;
   editorSession?.markSaved(charter);
@@ -144,6 +140,14 @@ async function start() {
   });
   await loadAndShow();
 }
+
+// Редактор сохранил или загрузил версию: она теперь показана (эхо realtime не считается новой).
+document.addEventListener('editor:base-changed', (event) => {
+  const charter = event.detail?.charter;
+  if (!charter) return;
+  shownRevision = Math.max(shownRevision, charter.revision);
+  shownCharter = charter;
+});
 
 if (testHook) testHook.emitUpdate = (charter) => handleUpdate(charter);
 

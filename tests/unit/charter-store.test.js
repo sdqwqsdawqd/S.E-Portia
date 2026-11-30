@@ -59,6 +59,13 @@ describe('charter-store', () => {
     await expect(store.save({}, 1)).rejects.toBeInstanceOf(AuthError);
   });
 
+  it('save maps an expired session (JWT expired / 42501) to AuthError', async () => {
+    for (const error of [{ code: 'PGRST301', message: 'JWT expired' }, { code: '42501', message: 'denied' }]) {
+      const store = createCharterStore(mockClient({ rpc: async () => ({ data: null, error }) }));
+      await expect(store.save({}, 1)).rejects.toBeInstanceOf(AuthError);
+    }
+  });
+
   it('save returns normalized charter from array result', async () => {
     const store = createCharterStore(mockClient({ rpc: async () => ({ data: [row], error: null }) }));
     const c = await store.save({}, 6);
