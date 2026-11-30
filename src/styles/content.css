@@ -91,7 +91,9 @@
 }
 
 /* TipTap оборачивает строки в <p>: внутри блока текста абзацы без собственных отступов. */
-.block-text > p {
+.block-text > p,
+.content-block > p,
+.paper-body li > p {
   margin: 0;
 }
 
