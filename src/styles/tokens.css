@@ -1,0 +1,54 @@
+/* PORTIA OS — общие токены устава. */
+:root {
+  color-scheme: dark;
+
+  /* Оболочка */
+  --bg: #07100f;
+  --panel: #0c1715;
+  --panel-raised: #10201d;
+  --line: #17302c;
+  --line-strong: #23453f;
+  --text: #e3eeeb;
+  --text-soft: #a7bcb7;
+  --muted: #6c8984;
+
+  /* Акценты */
+  --teal: #00bca6;
+  --teal-dim: #12897a;
+  --teal-ink: #0b6a5e;            /* бирюзовый для мелкого текста на бумаге (контраст ≥ 4.5) */
+  --teal-glow: rgba(0, 188, 166, 0.35);
+  --teal-wash: rgba(0, 188, 166, 0.10);
+  --danger: #d55449;
+  --warning: #efb84e;
+
+  /* Бумага */
+  --paper: #f3f0e6;
+  --paper-edge: #dcd6c5;
+  --paper-shadow: #cfc8b6;
+  --ink: #1a2321;
+  --ink-soft: #33413d;
+  --ink-muted: #5f6d69;
+
+  /* Шрифты */
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --font-text: 'Golos Text', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Формы */
+  --radius-card: 7px;
+  --radius-panel: 10px;
+  --radius-control: 0;
+  --radius-pill: 999px;
+  --control-h: 40px;
+  --control-h-compact: 32px;
+
+  /* Служебные надписи */
+  --label-size: 11px;
+  --label-spacing: 0.12em;
+}
+
+@media (max-width: 900px) {
+  :root {
+    --control-h: 44px;
+    --control-h-compact: 44px;
+  }
+}

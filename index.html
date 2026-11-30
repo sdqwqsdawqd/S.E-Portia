@@ -1,90 +1,75 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-charter-state="loading">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#07100f">
 <title>Устав Portia — Kurodzakura</title>
+<link rel="icon" type="image/png" href="/Portia.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="styles.css?v=20">
-<link rel="icon" type="image/png" href="Portia.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap">
 </head>
-
 <body>
+  <div class="boot-screen" id="bootScreen">
+    <div class="boot-bar" aria-hidden="true"></div>
+    <div class="boot-stage">
+      <div class="boot-core">
+        <span class="boot-thread" aria-hidden="true"></span>
+        <img src="/Portia2.png" alt="" width="112" height="112">
+      </div>
+      <div class="boot-name">PORTIA</div>
+      <div class="boot-sub">Устав отдела</div>
+      <ul class="boot-lines">
+        <li class="boot-line" style="--i:0"><span class="boot-text">ПОДКЛЮЧЕНИЕ К АРХИВУ…</span> <span class="boot-ok">OK</span></li>
+        <li class="boot-line" style="--i:1"><span class="boot-text">ЗАГРУЗКА УСТАВА…</span> <span class="boot-suffix boot-ok"></span></li>
+        <li class="boot-line boot-line-ready" style="--i:2"><span class="boot-text">УСТАВ PORTIA ГОТОВ</span></li>
+      </ul>
+    </div>
+  </div>
 
   <div class="app-shell">
-
     <aside class="sidebar">
       <div class="sidebar-header">
-        <div class="emblem">
-          <img src="Portia2.png" alt="PORTIA" width="50" height="50">
-        </div>
+        <img class="emblem" src="/Portia2.png" alt="" width="44" height="44">
         <div class="wordmark">
           <span class="wordmark-title">PORTIA</span>
           <span class="wordmark-sub">Устав отдела</span>
         </div>
       </div>
 
-      <nav class="nav-list" aria-label="Разделы устава">
-        <button type="button" class="nav-item active" data-target="page1"><span class="nav-num">01</span><span>О отделе</span></button>
-        <button type="button" class="nav-item" data-target="page2"><span class="nav-num">02</span><span>Правила</span></button>
-        <button type="button" class="nav-item" data-target="page3"><span class="nav-num">03</span><span>Норма отдела</span></button>
-        <button type="button" class="nav-item" data-target="page4"><span class="nav-num">04</span><span>Повышения и иерархия</span></button>
-        <button type="button" class="nav-item" data-target="page5"><span class="nav-num">05</span><span>Квалиф. проверки</span></button>
-        <button type="button" class="nav-item" data-target="page6"><span class="nav-num">06</span><span>Информация</span></button>
-        <button type="button" class="nav-item" data-target="page7"><span class="nav-num">07</span><span>Логи</span></button>
-        <button type="button" class="nav-item" data-target="page8"><span class="nav-num">08</span><span>История руководства</span></button>
-      </nav>
+      <div class="sidebar-label" aria-hidden="true"><span>Разделы</span><span class="sidebar-label-line"></span></div>
+      <nav class="nav-list" aria-label="Разделы устава"></nav>
 
       <div class="sidebar-footer">
-        <span class="footer-line">KURODZAKURA S.E.</span>
-        <span class="footer-line muted">Внутренний устав отдела "Portia"</span>
+        <span class="footer-line"><span class="status-dot" aria-hidden="true"></span><span id="charterStatus">Подключение</span></span>
+        <span class="footer-line muted">Kurodzakura S.E.</span>
       </div>
     </aside>
 
-    <!-- МОБИЛЬНАЯ ШАПКА -->
-    <div class="mobile-bar">
+    <header class="mobile-bar">
       <div class="mobile-brand">
-        <span class="mobile-emblem">
-          <img src="Portia2.png" alt="PORTIA" width="22" height="22">
-        </span>
+        <img class="mobile-emblem" src="/Portia2.png" alt="" width="24" height="24">
         <span class="mobile-title">PORTIA</span>
+        <span class="mobile-sub">Устав отдела</span>
       </div>
-
-      <div class="mobile-tabs" id="mobileTabs">
-        <button type="button" class="mobile-pill active" data-target="page1"><span class="pill-num">01</span><span>О отделе</span></button>
-        <button type="button" class="mobile-pill" data-target="page2"><span class="pill-num">02</span><span>Правила</span></button>
-        <button type="button" class="mobile-pill" data-target="page3"><span class="pill-num">03</span><span>Норма</span></button>
-        <button type="button" class="mobile-pill" data-target="page4"><span class="pill-num">04</span><span>Иерархия</span></button>
-        <button type="button" class="mobile-pill" data-target="page5"><span class="pill-num">05</span><span>Проверки</span></button>
-        <button type="button" class="mobile-pill" data-target="page6"><span class="pill-num">06</span><span>Инфо</span></button>
-        <button type="button" class="mobile-pill" data-target="page7"><span class="pill-num">07</span><span>Логи</span></button>
-        <button type="button" class="mobile-pill" data-target="page8"><span class="pill-num">08</span><span>История</span></button>
-      </div>
-    </div>
+      <nav class="mobile-tabs" id="mobileTabs" aria-label="Разделы устава"></nav>
+    </header>
 
     <main class="content-area">
-      <div class="paper">
+      <article class="paper">
         <div class="paper-meta">
           <div class="section-mark" aria-hidden="true">
-            <span class="section-number" id="paperSectionNumber">01</span>
-            <span class="section-label">SECTION</span>
+            <span class="section-number" id="paperSectionNumber"></span>
+            <span class="section-label">Раздел</span>
           </div>
-          <span class="paper-eyebrow" id="paperEyebrow">Раздел 01 из 08 — О отделе</span>
+          <span class="paper-eyebrow" id="paperEyebrow"></span>
         </div>
-        <div id="right-page-content" class="paper-body">
-        </div>
-      </div>
+        <div id="right-page-content" class="paper-body"></div>
+      </article>
     </main>
-
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
-  <script src="supabase-data.js?v=2"></script>
-  <script src="charter-theme.js?v=4"></script>
-  <script src="script.js?v=23"></script>
-  <script type="module" src="firebase-ranking.js?v=1"></script>
-  <script type="module" src="editor-boot.js?v=6"></script>
-
+  <script type="module" src="/src/main.js"></script>
 </body>
 </html>

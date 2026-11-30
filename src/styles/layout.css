@@ -1,0 +1,696 @@
+/* Оболочка PORTIA OS: меню слева (на телефоне — вкладки сверху), справа лист устава. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 0;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100vh;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 70% 55% at 78% -8%, rgba(0, 188, 166, 0.07), transparent 70%),
+    linear-gradient(rgba(0, 188, 166, 0.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 188, 166, 0.022) 1px, transparent 1px);
+  background-size: auto, 32px 32px, 32px 32px;
+  color: var(--text);
+  font-family: var(--font-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Один большой неровный фрагмент паутины в углу. */
+body::before {
+  content: '';
+  position: fixed;
+  z-index: 0;
+  top: -105px;
+  right: -245px;
+  width: 1040px;
+  height: 760px;
+  background: url('/assets/web-background.svg') center / contain no-repeat;
+  opacity: 0.22;
+  pointer-events: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: rgba(0, 188, 166, 0.28);
+}
+
+.app-shell {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: 100vh;
+}
+
+/* ============ БОКОВАЯ ПАНЕЛЬ ============ */
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 284px;
+  height: 100vh;
+  padding: 28px 20px 22px;
+  background: linear-gradient(180deg, var(--panel) 0%, #0a1412 100%);
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 4px 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.emblem {
+  display: block;
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 10px rgba(0, 188, 166, 0.25));
+}
+
+.wordmark {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  line-height: 1;
+}
+
+.wordmark-title {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--text);
+}
+
+.wordmark-sub,
+.sidebar-label,
+.footer-line,
+.mobile-sub {
+  font-family: var(--font-mono);
+  font-size: var(--label-size);
+  font-weight: 500;
+  letter-spacing: var(--label-spacing);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sidebar-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 24px 4px 10px;
+}
+
+.sidebar-label-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--line-strong), transparent);
+}
+
+.nav-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 9px 12px 9px 12px;
+  border: 1px solid transparent;
+  border-left: 2px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.nav-item > span:not(.button-web),
+.mobile-pill > span:not(.button-web) {
+  position: relative;
+  z-index: 2;
+}
+
+.nav-num,
+.pill-num {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--teal-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.nav-num {
+  width: 20px;
+}
+
+.nav-item:hover {
+  background: rgba(0, 188, 166, 0.045);
+  color: var(--text);
+}
+
+.nav-item.active {
+  border-color: rgba(0, 188, 166, 0.22);
+  border-left-color: var(--teal);
+  background: linear-gradient(90deg, rgba(0, 188, 166, 0.14), rgba(0, 188, 166, 0.04));
+  color: #f1fbf9;
+}
+
+.nav-item.active .nav-num {
+  color: var(--teal);
+}
+
+.sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: auto;
+  padding: 18px 4px 0;
+  border-top: 1px solid var(--line);
+}
+
+.footer-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-soft);
+}
+
+.footer-line.muted {
+  color: var(--muted);
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  background: var(--muted);
+}
+
+[data-charter-state='ready'] .status-dot {
+  background: var(--teal);
+  box-shadow: 0 0 8px var(--teal-glow);
+}
+
+[data-charter-state='error'] .status-dot {
+  background: var(--danger);
+}
+
+/* ============ ПАУТИНА И ПАУК В МЕНЮ ============ */
+
+.nav-web {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.nav-web path {
+  fill: none;
+  stroke: rgba(0, 188, 166, 0.26);
+  stroke-width: 0.75;
+  vector-effect: non-scaling-stroke;
+}
+
+.nav-web .web-knot {
+  fill: rgba(0, 188, 166, 0.45);
+  stroke: none;
+}
+
+.button-web {
+  position: absolute;
+  inset: -7px -9px;
+  z-index: 1;
+  width: calc(100% + 18px);
+  height: calc(100% + 14px);
+  overflow: visible;
+  opacity: 0;
+  transform: scale(0.82);
+  transform-origin: center;
+  pointer-events: none;
+}
+
+.button-web path {
+  fill: none;
+  stroke: rgba(84, 232, 210, 0.72);
+  stroke-width: 0.8;
+  vector-effect: non-scaling-stroke;
+}
+
+.button-web circle {
+  fill: rgba(140, 245, 228, 0.55);
+  stroke: none;
+}
+
+.nav-item.web-covered .button-web,
+.mobile-pill.web-covered .button-web {
+  animation: web-weave-in 1.8s cubic-bezier(0.16, 0.78, 0.26, 1) forwards;
+}
+
+.nav-item.web-dissolving .button-web,
+.mobile-pill.web-dissolving .button-web {
+  animation: web-dissolve 0.72s cubic-bezier(0.54, 0, 0.85, 0.31) forwards;
+}
+
+@keyframes web-weave-in {
+  0% { opacity: 0; transform: scale(0.74) rotate(-2deg); }
+  42% { opacity: 0.42; }
+  100% { opacity: 0.55; transform: scale(1) rotate(0); }
+}
+
+@keyframes web-dissolve {
+  0% { opacity: 0.55; transform: scale(1); filter: blur(0); }
+  100% { opacity: 0; transform: scale(1.18) translate(7px, -5px); filter: blur(1.5px); }
+}
+
+.spider-layer {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 4;
+  height: 100%;
+  pointer-events: none;
+}
+
+.spider-print {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3px;
+  height: 4px;
+  margin: -2px 0 0 -1.5px;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.spider-print i {
+  position: absolute;
+  inset: 0;
+  background: var(--teal);
+  border-radius: 70% 70% 70% 18%;
+  transform: rotate(-22deg);
+}
+
+.spider-print.is-visible {
+  animation: spider-print-fade 1.8s ease-out forwards;
+}
+
+@keyframes spider-print-fade {
+  0% { opacity: 0.7; }
+  55% { opacity: 0.38; }
+  100% { opacity: 0; }
+}
+
+/* ============ МОБИЛЬНАЯ ШАПКА ============ */
+
+.mobile-bar {
+  display: none;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgba(12, 23, 21, 0.94);
+  border-bottom: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.mobile-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px 10px;
+}
+
+.mobile-emblem {
+  display: block;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.mobile-title {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--text);
+}
+
+.mobile-sub {
+  margin-left: auto;
+}
+
+.mobile-tabs {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 2px 16px 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobile-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.mobile-pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: rgba(7, 16, 15, 0.6);
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.mobile-pill.active {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: #03110e;
+}
+
+.mobile-pill.active .pill-num {
+  color: #03110e;
+}
+
+/* ============ ЛИСТ ============ */
+
+.content-area {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  padding: 56px 48px 88px;
+  overflow-x: clip;
+}
+
+.paper {
+  position: relative;
+  width: 100%;
+  max-width: 760px;
+  height: fit-content;
+  padding: 44px 56px 52px;
+  background-color: var(--paper);
+  background-image: url('/assets/paper-web.svg');
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100% 100%;
+  border: 1px solid var(--paper-edge);
+  color: var(--ink);
+  box-shadow:
+    0 34px 70px -28px rgba(0, 0, 0, 0.75),
+    5px 6px 0 -1px var(--paper-edge),
+    9px 11px 0 -2px var(--paper-shadow);
+}
+
+.paper::before,
+.paper::after {
+  content: '';
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+}
+
+.paper::before {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid var(--teal-dim);
+  border-left: 2px solid var(--teal-dim);
+}
+
+.paper::after {
+  right: -1px;
+  bottom: -1px;
+  border-right: 2px solid var(--teal-dim);
+  border-bottom: 2px solid var(--teal-dim);
+}
+
+.paper-meta {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 42px;
+  margin-bottom: 30px;
+  padding-bottom: 16px;
+  border-bottom: 1px dashed rgba(18, 137, 122, 0.4);
+}
+
+.section-mark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.section-number {
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-label,
+.paper-eyebrow {
+  font-family: var(--font-mono);
+  font-size: var(--label-size);
+  font-weight: 600;
+  letter-spacing: var(--label-spacing);
+  text-transform: uppercase;
+  color: var(--teal-ink);
+}
+
+.paper-eyebrow {
+  min-width: 0;
+  text-align: right;
+}
+
+.paper-body {
+  position: relative;
+  z-index: 1;
+}
+
+/* До прихода данных лист пуст: только «строки-заготовки», без старого текста. */
+[data-charter-state='loading'] .paper-meta {
+  visibility: hidden;
+}
+
+[data-charter-state='loading'] .paper-body:empty {
+  min-height: 320px;
+  background:
+    linear-gradient(90deg, rgba(26, 35, 33, 0.07) 0 38%, transparent 38%) 0 0 / 100% 22px no-repeat,
+    repeating-linear-gradient(180deg, rgba(26, 35, 33, 0.05) 0 10px, transparent 10px 30px) 0 52px / 100% 268px no-repeat;
+  animation: sheet-wait 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes sheet-wait {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+
+[data-charter-state='error'] .paper-meta {
+  display: none;
+}
+
+[data-charter-state='error'] .paper-body {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--danger);
+}
+
+/* ============ ПЕРЕЛИСТЫВАНИЕ ============ */
+
+.paper.is-turning {
+  overflow: hidden;
+}
+
+.paper-turn-sheet {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 6;
+  overflow: hidden;
+  padding: inherit;
+  background: var(--paper) url('/assets/paper-web.svg') center / 100% 100%;
+  border: 1px solid var(--paper-edge);
+  box-shadow: 0 18px 26px rgba(0, 0, 0, 0.24);
+  pointer-events: none;
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+}
+
+.paper-turn-sheet::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), transparent 13%, transparent 76%, rgba(79, 65, 40, 0.18));
+}
+
+.paper-turn-sheet.paper-turn-up,
+.paper-turn-sheet.paper-turn-down {
+  animation-duration: 560ms;
+  animation-timing-function: cubic-bezier(0.68, 0, 0.32, 1);
+  animation-fill-mode: forwards;
+}
+
+.paper-turn-up { animation-name: paper-slide-up; }
+.paper-turn-down { animation-name: paper-slide-down; }
+
+@keyframes paper-slide-up {
+  from { transform: translate3d(0, 0, 0); opacity: 1; }
+  to { transform: translate3d(0, -104%, 0); opacity: 0.72; }
+}
+
+@keyframes paper-slide-down {
+  from { transform: translate3d(0, 0, 0); opacity: 1; }
+  to { transform: translate3d(0, 104%, 0); opacity: 0.72; }
+}
+
+/* ============ ТЕЛЕФОН И ПЛАНШЕТ ============ */
+
+@media (max-width: 900px) {
+  html {
+    scroll-padding-top: 122px;
+  }
+
+  body::before {
+    top: 60px;
+    right: -90px;
+    width: 520px;
+    height: 620px;
+    opacity: 0.16;
+  }
+
+  .app-shell {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    display: none;
+  }
+
+  .mobile-bar {
+    display: block;
+  }
+
+  .mobile-pill .button-web {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .mobile-tabs .nav-web path {
+    stroke: rgba(0, 188, 166, 0.34);
+    stroke-width: 1;
+  }
+
+  .content-area {
+    padding: 22px 16px 56px;
+  }
+
+  .paper {
+    padding: 28px 22px 34px;
+    background-size: auto 100%;
+    background-position: right top;
+    box-shadow:
+      0 20px 42px -20px rgba(0, 0, 0, 0.7),
+      4px 5px 0 -1px var(--paper-edge),
+      7px 9px 0 -2px var(--paper-shadow);
+  }
+
+  .paper::before,
+  .paper::after {
+    width: 16px;
+    height: 16px;
+  }
+
+  .paper-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 22px;
+  }
+
+  .paper-eyebrow {
+    text-align: left;
+  }
+
+  .section-number {
+    font-size: 22px;
+  }
+}
+
+@media (max-width: 420px) {
+  .paper {
+    padding: 24px 16px 30px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spider-print.is-visible,
+  .nav-item.web-covered .button-web,
+  .mobile-pill.web-covered .button-web,
+  [data-charter-state='loading'] .paper-body:empty {
+    animation-duration: 0.01ms;
+  }
+}

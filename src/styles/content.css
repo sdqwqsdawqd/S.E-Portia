@@ -1,0 +1,420 @@
+/* Содержимое разделов устава (классы из белого списка sanitize.js) в палитре PORTIA OS. */
+
+.paper-body {
+  font-family: var(--font-text);
+  font-size: 15.5px;
+  line-height: 1.72;
+  color: var(--ink-soft);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.paper-body p {
+  margin: 0 0 0.9em;
+}
+
+.paper-body a {
+  color: var(--teal-ink);
+  text-underline-offset: 3px;
+}
+
+.paper-body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.paper-body iframe {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  height: auto;
+  margin: 18px auto;
+  border: 1px solid var(--paper-edge);
+}
+
+.paper-body hr {
+  margin: 30px 0;
+  border: 0;
+  border-top: 1px dashed rgba(18, 137, 122, 0.4);
+}
+
+.paper-body strong,
+.paper-body b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ---- Блоки раздела ---- */
+
+.content-block {
+  position: relative;
+  margin-bottom: 36px;
+}
+
+.content-block:last-child {
+  margin-bottom: 0;
+}
+
+.paper-body h2,
+.paper-body h3,
+.block-title {
+  margin: 0 0 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--paper-edge);
+  font-family: var(--font-mono);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
+  color: var(--ink);
+}
+
+.paper-body h3 {
+  font-size: 15px;
+  border-bottom: 0;
+  padding-bottom: 0;
+  margin-top: 22px;
+}
+
+.block-title.green-title,
+.green-title {
+  color: var(--teal-ink);
+}
+
+.block-text {
+  font-family: var(--font-text);
+  font-size: 15.5px;
+  line-height: 1.72;
+  color: var(--ink-soft);
+}
+
+/* TipTap оборачивает строки в <p>: внутри блока текста абзацы без собственных отступов. */
+.block-text > p,
+.content-block > p,
+.paper-body li > p {
+  margin: 0;
+}
+
+.block-text + .block-text {
+  margin-top: 10px;
+}
+
+/* ---- Списки ---- */
+
+.paper-body ul,
+.paper-body ol {
+  margin: 12px 0;
+  padding-left: 22px;
+}
+
+.paper-body li {
+  margin: 2px 0;
+}
+
+.paper-body li::marker {
+  color: var(--teal-dim);
+  font-family: var(--font-mono);
+}
+
+.paper-body ul.dash-list,
+.paper-body ul.content-list,
+ul.dash-list,
+ul.content-list {
+  margin: 14px 0;
+  padding-left: 0;
+  list-style: none;
+}
+
+ul.dash-list > li,
+ul.content-list > li {
+  position: relative;
+  padding-left: 24px;
+}
+
+ul.dash-list > li::before,
+ul.content-list > li::before {
+  content: '—';
+  position: absolute;
+  left: 0;
+  color: var(--teal-dim);
+  font-family: var(--font-mono);
+}
+
+.sub-list {
+  margin: 8px 0 8px 18px;
+  padding-left: 18px;
+  list-style: none;
+}
+
+.sub-list li {
+  color: var(--ink-muted);
+  font-size: 14.5px;
+}
+
+.qualification-list p {
+  margin: 22px 0 8px;
+}
+
+.qualification-list p:first-child {
+  margin-top: 0;
+}
+
+/* ---- Инлайн-акценты ---- */
+
+.brand-green {
+  color: var(--teal-ink);
+  font-weight: 600;
+}
+
+.doc-link {
+  color: var(--teal-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgba(18, 137, 122, 0.55);
+  text-underline-offset: 3px;
+}
+
+.doc-link:hover {
+  color: var(--teal-dim);
+  text-decoration-color: currentColor;
+}
+
+.highlight-brand,
+.highlight-green,
+.highlight-orange,
+.highlight-purple,
+.highlight-red,
+.rank-lrs,
+.rank-jmrs,
+.rank-mrs,
+.rank-jhrs,
+.rank-hrs,
+.rank-prfs,
+.rank-ldrs {
+  padding: 1px 7px;
+  border-radius: 3px;
+  font-weight: 600;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.highlight-brand { background: rgba(0, 188, 166, 0.13); color: var(--teal-ink); }
+.highlight-green { background: rgba(63, 189, 104, 0.16); color: #1d6f3d; }
+.highlight-orange { background: rgba(239, 184, 78, 0.24); color: #87500f; }
+.highlight-purple { background: rgba(147, 82, 190, 0.14); color: #6a3790; }
+.highlight-red { background: rgba(213, 84, 73, 0.14); color: #a3322a; }
+
+/* Ранги: оттенки прежние (styles.css c1ba113), чуть насыщеннее, чтобы читаться на бумаге. */
+.rank-lrs { background: #cde8b2; color: var(--ink); }
+.rank-jmrs { background: #b5daf2; color: var(--ink); }
+.rank-mrs { background: #fcc1a0; color: var(--ink); }
+.rank-jhrs { background: #e0c6ee; color: var(--ink); }
+.rank-hrs { background: #e0c6ee; color: var(--ink); }
+.rank-prfs { background: #d57d7d; color: #1a1312; }
+.rank-ldrs { background: #c79ade; color: var(--ink); }
+
+/* ---- Подсказки ---- */
+
+.tooltip {
+  position: relative;
+  display: inline-block;
+  cursor: help;
+  text-decoration: underline dotted rgba(18, 137, 122, 0.6);
+  text-underline-offset: 4px;
+}
+
+.tooltip-box {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 12px);
+  z-index: 50;
+  width: 340px;
+  max-width: min(80vw, calc(100vw - 32px));
+  padding: 13px 15px;
+  border: 1px solid rgba(0, 188, 166, 0.28);
+  border-radius: var(--radius-card);
+  background: rgba(12, 23, 21, 0.98);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.32);
+  color: var(--text);
+  font-family: var(--font-text);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.55;
+  text-align: left;
+  text-decoration: none;
+  white-space: normal;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(5px);
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s;
+}
+
+.tooltip-box-large {
+  width: 470px;
+}
+
+.tooltip-box::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  border: 7px solid transparent;
+  border-top-color: rgba(12, 23, 21, 0.98);
+  transform: translateX(-50%);
+}
+
+.tooltip:hover .tooltip-box,
+.tooltip:focus-within .tooltip-box {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ---- Выноски ---- */
+
+.callout {
+  margin: 18px 0;
+  padding: 14px 16px 14px 18px;
+  border-left: 3px solid var(--teal);
+  border-radius: var(--radius-card);
+  background: rgba(0, 188, 166, 0.09);
+  color: var(--ink-soft);
+}
+
+.callout > :first-child { margin-top: 0; }
+.callout > :last-child { margin-bottom: 0; }
+
+.callout-note {
+  border-left-color: var(--teal);
+  background: rgba(0, 188, 166, 0.09);
+}
+
+.callout-warning {
+  border-left-color: var(--warning);
+  background: rgba(239, 184, 78, 0.16);
+}
+
+.callout-danger {
+  border-left-color: var(--danger);
+  background: rgba(213, 84, 73, 0.11);
+}
+
+/* ---- Руководство ---- */
+
+.leadership-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.leadership-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid rgba(18, 137, 122, 0.26);
+  border-radius: var(--radius-card);
+  background: rgba(255, 255, 255, 0.34);
+}
+
+.leader-photo {
+  display: grid;
+  place-items: center;
+  flex: 0 0 72px;
+  color: var(--teal-ink);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: var(--label-spacing);
+  text-transform: uppercase;
+  width: 72px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid rgba(18, 137, 122, 0.4);
+  background: rgba(18, 137, 122, 0.08);
+}
+
+.leader-photo br {
+  display: none;
+}
+
+.leader-photo img,
+img.leader-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.leader-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  max-height: 180px;
+  overflow-y: auto;
+  color: var(--ink-muted);
+  font-size: 13.5px;
+  line-height: 1.45;
+  scrollbar-width: thin;
+}
+
+.leader-details strong {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ---- Медиа ---- */
+
+.media-width-50 { width: 50% !important; max-width: 50% !important; }
+.media-width-75 { width: 75% !important; max-width: 75% !important; }
+.media-width-100 { width: 100% !important; max-width: 100% !important; }
+.media-align-left { margin-left: 0 !important; margin-right: auto !important; }
+.media-align-center { margin-left: auto !important; margin-right: auto !important; }
+.media-align-right { margin-left: auto !important; margin-right: 0 !important; }
+
+@media (max-width: 900px) {
+  .paper-body,
+  .block-text {
+    font-size: 15px;
+  }
+
+  .block-title,
+  .paper-body h2 {
+    font-size: 16px;
+  }
+
+  .leadership-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* На телефоне подсказка — плашка у нижнего края экрана: не обрезается и не даёт прокрутки вбок. */
+  .tooltip-box,
+  .tooltip-box-large {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    width: auto;
+    max-width: none;
+    max-height: 55vh;
+    overflow-y: auto;
+    transform: translateY(8px);
+  }
+
+  .tooltip:hover .tooltip-box,
+  .tooltip:focus-within .tooltip-box {
+    transform: translateY(0);
+  }
+
+  .tooltip-box::after {
+    display: none;
+  }
+}
