@@ -6,3 +6,4 @@ dist/
 tests/fixtures/live/
 test-results/
 playwright-report/
+public/charter-backup.json

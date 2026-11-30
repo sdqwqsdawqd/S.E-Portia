@@ -16,7 +16,7 @@ test.describe('посетительская часть', () => {
   test('renders first section from supabase and never shows text before data', async ({ page }) => {
     const charter = toCharter(fixture);
     const first = charter.sections[0];
-    await mockSupabase(page, fixture, { delayMs: 1500 });
+    await mockSupabase(page, fixture, { delayMs: 4000 });
     await page.goto('./');
 
     const content = page.locator('#right-page-content');
