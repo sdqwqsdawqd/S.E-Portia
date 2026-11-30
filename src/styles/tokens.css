@@ -32,6 +32,7 @@
   /* Шрифты */
   --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --font-text: 'Golos Text', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-serif: 'IBM Plex Serif', Georgia, 'Times New Roman', serif;
 
   /* Формы */
   --radius-card: 7px;

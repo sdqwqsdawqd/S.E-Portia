@@ -1,0 +1,215 @@
+/* ============ ДОКУМЕНТ A4 («архивный документ») ============ */
+
+.content-area {
+  --sheet-zoom: 1;
+}
+
+.paper-stack {
+  position: relative;
+  width: 794px;
+  zoom: var(--sheet-zoom);
+}
+
+.paper-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.a4-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 794px;
+  height: 1123px;
+  padding: 52px 64px 44px 92px;
+  background: var(--paper);
+  border: 1px solid var(--paper-edge);
+  color: var(--ink);
+  box-shadow: 0 30px 60px -26px rgba(0, 0, 0, 0.78), 0 2px 0 rgba(255, 255, 255, 0.4) inset;
+}
+
+/* Красное поле, как на бумаге для записей. */
+.a4-page::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 60px;
+  border-left: 1px solid rgba(213, 84, 73, 0.35);
+  pointer-events: none;
+}
+
+.a4-web {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 220px;
+  height: 220px;
+  opacity: 0.16;
+  pointer-events: none;
+  user-select: none;
+}
+
+.a4-head,
+.a4-foot {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.a4-head {
+  padding-bottom: 9px;
+  border-bottom: 1px solid rgba(26, 35, 33, 0.32);
+  color: var(--teal-ink, #0d6f63);
+}
+
+.a4-foot {
+  margin-top: auto;
+  padding-top: 9px;
+  border-top: 1px solid rgba(26, 35, 33, 0.2);
+  color: rgba(26, 35, 33, 0.58);
+  font-weight: 500;
+}
+
+.a4-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 26px 0 8px;
+  text-align: center;
+}
+
+.a4-title-main {
+  font-family: var(--font-mono);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--ink);
+}
+
+.a4-title-section {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(26, 35, 33, 0.62);
+}
+
+.a4-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-top: 22px;
+}
+
+.a4-body.paper-body,
+.a4-measure.paper-body {
+  font-family: var(--font-serif);
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+
+/* Текст пунктов — шрифтом с засечками, как в печатном документе. */
+.a4-body .block-text,
+.a4-measure .block-text {
+  font-family: var(--font-serif);
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+
+.a4-flow[data-oversize] {
+  overflow: hidden;
+}
+
+/* Скрытый измерительный лист: ширина та же, что у .a4-body, масштаб 1. */
+.a4-measure {
+  position: absolute;
+  top: 0;
+  left: -20000px;
+  width: 638px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Лист редактора: одна длинная страница с той же шапкой. */
+.a4-page.is-editing {
+  height: auto;
+  min-height: 1123px;
+}
+
+/* Пока данных нет — пустой лист без текста. */
+[data-charter-state='loading'] .paper-pages:empty {
+  width: 794px;
+  height: 1123px;
+  background:
+    linear-gradient(90deg, rgba(26, 35, 33, 0.07) 0 38%, transparent 38%) 92px 120px / 420px 22px no-repeat,
+    repeating-linear-gradient(180deg, rgba(26, 35, 33, 0.05) 0 10px, transparent 10px 30px) 92px 176px / 610px 268px no-repeat,
+    var(--paper);
+  border: 1px solid var(--paper-edge);
+  animation: sheet-wait 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes sheet-wait {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+
+[data-charter-state='error'] .paper-pages {
+  padding: 52px 64px;
+  background: var(--paper);
+  border: 1px solid var(--paper-edge);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--danger);
+}
+
+/* Перелистывание: снимок стопки уезжает поверх новой. */
+.paper-stack.is-turning {
+  overflow: hidden;
+}
+
+.paper-turn-sheet {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 6;
+  overflow: hidden;
+  pointer-events: none;
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+}
+
+.paper-turn-sheet.paper-turn-up,
+.paper-turn-sheet.paper-turn-down {
+  animation-duration: 560ms;
+  animation-timing-function: cubic-bezier(0.68, 0, 0.32, 1);
+  animation-fill-mode: forwards;
+}
+
+.paper-turn-up { animation-name: paper-slide-up; }
+.paper-turn-down { animation-name: paper-slide-down; }
+
+@keyframes paper-slide-up {
+  from { transform: translate3d(0, 0, 0); opacity: 1; }
+  to { transform: translate3d(0, -104%, 0); opacity: 0.72; }
+}
+
+@keyframes paper-slide-down {
+  from { transform: translate3d(0, 0, 0); opacity: 1; }
+  to { transform: translate3d(0, 104%, 0); opacity: 0.72; }
+}
+
+@media (max-width: 900px) {
+  /* Подсказка-«шторка» на телефоне читается в обычном размере, несмотря на уменьшенный лист. */
+  .paper-stack .tooltip-box {
+    zoom: calc(1 / var(--sheet-zoom));
+  }
+}

@@ -28,9 +28,7 @@ test.describe('посетительская часть', () => {
     const expected = await firstHeadingText(page, charter.pages[first.id]);
     expect(expected).not.toBe('');
     await expect(content.locator('h2, h3').first()).toHaveText(expected);
-    await expect(page.locator('#paperEyebrow')).toHaveText(
-      `Раздел 01 из ${pad(charter.sections.length)} — ${first.label}`,
-    );
+    await expect(page.locator('#right-page-content .a4-title').first()).toContainText(`РАЗДЕЛ 01 — ${first.label}`);
   });
 
   test('navigation switches section and eyebrow', async ({ page }) => {
@@ -40,10 +38,8 @@ test.describe('посетительская часть', () => {
     await page.goto('./');
 
     await page.locator('.nav-list .nav-item').nth(1).click();
-    await expect(page.locator('#paperEyebrow')).toHaveText(
-      `Раздел 02 из ${pad(charter.sections.length)} — ${second.label}`,
-    );
-    await expect(page.locator('#paperSectionNumber')).toHaveText('02');
+    await expect(page.locator('#right-page-content .a4-title').first()).toContainText(`РАЗДЕЛ 02 — ${second.label}`);
+    await expect(page.locator('#right-page-content .a4-docno').first()).toHaveText('ДОК. № 02');
     const expected = await firstHeadingText(page, charter.pages[second.id]);
     await expect(page.locator('#right-page-content h2, #right-page-content h3').first()).toHaveText(expected);
     await expect(page.locator('.nav-list .nav-item').nth(1)).toHaveAttribute('aria-current', 'page');
@@ -83,7 +79,7 @@ test.describe('посетительская часть', () => {
     await expect(page.locator('#right-page-content h2').first()).toHaveText('Проверка обновления');
     await expect(page.locator('.nav-list .nav-item').nth(1)).toContainText('Переименованный раздел');
     expect(await page.evaluate(() => window.__xss)).toBeUndefined();
-    await expect(page.locator('#paperEyebrow')).toContainText(first.label);
+    await expect(page.locator('#right-page-content .a4-title').first()).toContainText(first.label);
   });
 
   test('realtime update without pages reloads the charter', async ({ page }) => {
@@ -124,7 +120,7 @@ test.describe('посетительская часть', () => {
 
     for (let i = 0; i < charter.sections.length; i += 1) {
       await page.locator('#mobileTabs .mobile-pill').nth(i).click();
-      await expect(page.locator('#paperSectionNumber')).toHaveText(pad(i + 1));
+      await expect(page.locator('#right-page-content .a4-docno').first()).toHaveText(`ДОК. № ${pad(i + 1)}`);
       await page.waitForTimeout(650);
       const width = await page.evaluate(() => document.documentElement.scrollWidth);
       expect(width, `раздел ${i + 1}`).toBeLessThanOrEqual(375);

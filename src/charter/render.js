@@ -1,9 +1,9 @@
 import { sanitizeCharterHtml } from '../data/sanitize.js';
 import { createStringNav } from './string-nav.js';
 import { createPaperTurn } from './paper-turn.js';
+import { paginateSection } from './paginate.js';
+import { createPage, measureMetrics, measureHost, renderPages, PAGE_WIDTH } from './pages.js';
 import { testHook } from '../test-hook.js';
-
-const pad = (n) => String(n).padStart(2, '0');
 
 const NAVS = [
   { selector: '.nav-list', item: 'nav-item', num: 'nav-num', label: 'nav-label' },
@@ -18,10 +18,8 @@ const NAVS = [
 export function mountCharter(root, charter) {
   const doc = root;
   const win = doc.defaultView;
-  const paper = doc.querySelector('.paper');
+  const paper = doc.getElementById('paperStack');
   const content = doc.getElementById('right-page-content');
-  const number = doc.getElementById('paperSectionNumber');
-  const eyebrow = doc.getElementById('paperEyebrow');
   const status = doc.getElementById('charterStatus');
   const turn = createPaperTurn(paper);
 
@@ -73,12 +71,56 @@ export function mountCharter(root, charter) {
     }
   }
 
-  function renderSection(section) {
-    number.textContent = section.num;
-    eyebrow.textContent = `Раздел ${section.num} из ${pad(state.sections.length)} — ${section.label}`;
-    content.innerHTML = sanitizeCharterHtml(state.pages[section.id] ?? '');
+  let mode = 'read';
+  let relayoutTimer = 0;
+
+  // Лист уменьшается целиком, чтобы страница A4 помещалась по ширине; разбивка от масштаба не зависит.
+  function applyZoom() {
+    const area = paper.parentElement;
+    const style = win.getComputedStyle(area);
+    const available = area.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const zoom = Math.min(1, Math.max(0.1, available / PAGE_WIDTH));
+    paper.style.setProperty('--sheet-zoom', String(Math.round(zoom * 1000) / 1000));
+  }
+
+  function scheduleRelayout() {
+    win.clearTimeout(relayoutTimer);
+    relayoutTimer = win.setTimeout(() => {
+      const section = state.sections.find((s) => s.id === currentId);
+      if (section && mode === 'read') layout(section);
+    }, 100);
+  }
+
+  // Картинки, ещё не загруженные при разбивке, меняют высоту: одна перераскладка после их загрузки.
+  function watchImages() {
+    const pending = Array.from(content.querySelectorAll('img')).filter((img) => !img.complete);
+    pending.forEach((img) => {
+      img.addEventListener('load', scheduleRelayout, { once: true });
+      img.addEventListener('error', scheduleRelayout, { once: true });
+    });
+  }
+
+  function layout(section) {
+    const metrics = measureMetrics(doc, section);
+    const host = measureHost(doc, metrics.width);
+    const { pages } = paginateSection(sanitizeCharterHtml(state.pages[section.id] ?? ''), {
+      doc, measureHost: host, firstHeight: metrics.firstHeight, pageHeight: metrics.pageHeight,
+    });
+    renderPages(content, { pages, section, revision: state.revision });
     // Подсказки доступны с клавиатуры и по касанию (iOS): tabindex добавляется при показе, в текст устава не попадает.
     content.querySelectorAll('.tooltip').forEach((tip) => tip.setAttribute('tabindex', '0'));
+    if (testHook) testHook.layoutCount = (testHook.layoutCount || 0) + 1;
+    watchImages();
+  }
+
+  function renderSection(section) {
+    if (mode === 'edit') {
+      content.replaceChildren(createPage(doc, {
+        section, revision: state.revision, index: 0, total: 1, editing: true,
+      }));
+      return;
+    }
+    layout(section);
   }
 
   function renderStatus() {
@@ -164,9 +206,24 @@ export function mountCharter(root, charter) {
     throw error;
   }
 
+  applyZoom();
+  win.addEventListener('resize', applyZoom, { signal: abort.signal });
+  doc.fonts?.ready.then(() => {
+    if (!abort.signal.aborted && mode === 'read' && currentId) scheduleRelayout();
+  });
+
   return {
     show,
     update,
     currentId: () => currentId,
+    /** 'read' — страницы A4; 'edit' — один лист для редактора. */
+    setMode(next) {
+      if (next === mode) return;
+      mode = next;
+      const section = state.sections.find((s) => s.id === currentId);
+      if (section) renderSection(section);
+    },
+    editHost: () => content.querySelector('.a4-page.is-editing .a4-body'),
+    relayout: scheduleRelayout,
   };
 }

@@ -8,7 +8,7 @@
 <link rel="icon" type="image/png" href="/Portia.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,600;0,700;1,400&display=swap">
 </head>
 <body>
   <div class="boot-screen" id="bootScreen">
@@ -57,16 +57,9 @@
     </header>
 
     <main class="content-area">
-      <article class="paper">
-        <div class="paper-meta">
-          <div class="section-mark" aria-hidden="true">
-            <span class="section-number" id="paperSectionNumber"></span>
-            <span class="section-label">Раздел</span>
-          </div>
-          <span class="paper-eyebrow" id="paperEyebrow"></span>
-        </div>
-        <div id="right-page-content" class="paper-body"></div>
-      </article>
+      <div class="paper-stack" id="paperStack">
+        <div id="right-page-content" class="paper-pages" aria-live="polite"></div>
+      </div>
     </main>
   </div>
 

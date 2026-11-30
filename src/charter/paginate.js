@@ -1,7 +1,9 @@
 // Разбивка раздела на страницы A4. Хранится раздел одним куском; страницы строятся только при показе.
 
 const BLOCK_CONTAINERS = new Set(['DIV', 'UL', 'OL', 'SECTION', 'ARTICLE', 'BLOCKQUOTE']);
-const ATOMIC_BLOCKS = new Set(['IMG', 'IFRAME', 'FIGURE', 'HR', 'TABLE', 'VIDEO', 'LI', 'P', 'H1', 'H2', 'H3', 'H4']);
+const ATOMIC_BLOCKS = new Set(['IMG', 'IFRAME', 'FIGURE', 'HR', 'TABLE', 'VIDEO', 'LI', 'H1', 'H2', 'H3', 'H4']);
+// Абзац — блок с потоком текста внутри: делится по переносам строк <br>.
+const TEXT_BLOCKS = new Set(['P']);
 const HEADINGS = new Set(['H1', 'H2', 'H3', 'H4']);
 const ATOMIC_CLASSES = ['leadership-card', 'tooltip', 'tooltip-box'];
 const MAX_PASSES = 6;
@@ -118,6 +120,9 @@ function collectBoundaries(root, pageHeight) {
       if (isBlockContainer(child, pageHeight)) {
         at(container, index, child);
         blockFlow(child);
+      } else if (TEXT_BLOCKS.has(child.tagName)) {
+        at(container, index, child);
+        inlineFlow(child);
       } else {
         at(container, index, child);
         if (HEADINGS.has(child.tagName) || child.classList.contains('block-title')) glueNext = true;
@@ -158,12 +163,19 @@ export function measureUnits(root, pageHeight) {
     next = tops[i];
   }
   if (tops.length) tops[0] = rootRect.top;
-  return points.map((point, i) => ({
+  const units = points.map((point, i) => ({
     ...point,
     top: tops[i] - rootRect.top,
     height: Math.max(0, (i + 1 < tops.length ? tops[i + 1] : rootRect.bottom) - tops[i]),
     atomic: false,
   }));
+  // «Склейка» с заголовком переходит через единицы нулевой высоты до первой строки текста.
+  let glue = false;
+  for (const unit of units) {
+    if (glue) unit.breakBefore = false;
+    glue = !unit.breakBefore && unit.height === 0;
+  }
+  return units;
 }
 
 /** Нумерованные списки, продолженные на следующей странице, продолжают нумерацию. */
@@ -208,9 +220,20 @@ export function buildPages(root, plan, units) {
   });
 }
 
+// Окно подсказки на листе не занимает места (всплывает поверх), а при измерении попадает в прямоугольники:
+// на время измерения такие окна скрываются.
+function hideTooltipBoxes(node) {
+  const boxes = Array.from(node.querySelectorAll('.tooltip-box'));
+  const previous = boxes.map((box) => box.style.display);
+  boxes.forEach((box) => { box.style.display = 'none'; });
+  return () => boxes.forEach((box, i) => { box.style.display = previous[i]; });
+}
+
 function measureHeight(host, page) {
   host.replaceChildren(page);
+  const restore = hideTooltipBoxes(page);
   const height = host.getBoundingClientRect().height;
+  restore();
   host.replaceChildren();
   return height;
 }
@@ -226,7 +249,9 @@ export function paginateSection(html, { doc, measureHost, firstHeight, pageHeigh
   root.innerHTML = html;
   markListItems(root);
   measureHost.replaceChildren(root);
+  const restoreTooltips = hideTooltipBoxes(root);
   const units = measureUnits(root, pageHeight);
+  restoreTooltips();
 
   const caps = [];
   const capAt = (index) => caps[index] ?? (index === 0 ? firstHeight : pageHeight);

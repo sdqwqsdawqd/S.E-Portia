@@ -48,8 +48,9 @@ function barButton(label, className, onClick, icon) {
 export function mountEditor({ store, view, charter }) {
   const doc = document;
   const html = doc.documentElement;
-  const content = doc.getElementById('right-page-content');
-  const paper = doc.querySelector('.paper');
+  const paper = doc.getElementById('paperStack');
+  // Лист редактора — одна длинная страница A4; view отдаёт её область текста.
+  const sheetHost = () => view.editHost?.() ?? doc.getElementById('right-page-content');
 
   let base = charter; // последняя сохранённая (или загруженная) версия
   const edits = new Map(); // id раздела → { html, baseline } (baseline null — раздела нет в base)
@@ -179,9 +180,10 @@ export function mountEditor({ store, view, charter }) {
     const entry = edits.get(id);
     const source = entry ? entry.html : base.pages[id] ?? '';
     // Лист посетителя заменяется листом редактора (тот же HTML, тот же вид).
-    content.replaceChildren();
+    const host = sheetHost();
+    host.replaceChildren();
     const instance = new Editor({
-      element: content,
+      element: host,
       extensions,
       injectCSS: false,
       editable: !preview && !busy,
@@ -343,6 +345,7 @@ export function mountEditor({ store, view, charter }) {
     editor = null;
     dock.remove();
     html.classList.remove('is-editing', 'is-preview');
+    view.setMode?.('read');
   }
 
   const session = {
@@ -373,6 +376,7 @@ export function mountEditor({ store, view, charter }) {
     },
   };
 
+  view.setMode?.('edit');
   mountSection(view.currentId());
   return session;
 }

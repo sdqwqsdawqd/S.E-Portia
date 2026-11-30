@@ -1,6 +1,7 @@
 import './styles/tokens.css';
 import './styles/layout.css';
 import './styles/content.css';
+import './styles/document.css';
 import './styles/boot.css';
 import { createCharterStore } from './data/charter-store.js';
 import { mountCharter } from './charter/render.js';

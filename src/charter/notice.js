@@ -2,7 +2,7 @@ let timer = null;
 
 /** Плашка вверху листа; сама исчезает через ms. */
 export function showNotice(text, ms = 4000) {
-  const paper = document.querySelector('.paper');
+  const paper = document.getElementById('paperStack');
   if (!paper) return null;
   document.querySelectorAll('.charter-notice').forEach((node) => node.remove());
   clearTimeout(timer);
