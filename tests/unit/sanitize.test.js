@@ -1,0 +1,30 @@
+import { test, expect } from 'vitest';
+import { sanitizeCharterHtml } from '../../src/data/sanitize.js';
+
+test('strips scripts, handlers, js urls, foreign iframes', () => {
+  const out = sanitizeCharterHtml('<p onclick="x">a</p><script>1</script><a href="javascript:alert(1)">l</a><iframe src="https://evil.example"></iframe><img src=x onerror=1>');
+  expect(out).not.toMatch(/script|onclick|onerror|javascript:|evil/);
+});
+test('keeps youtube-nocookie/youtube embeds, charter classes, safe inline styles, secret trigger', () => {
+  const out = sanitizeCharterHtml('<iframe src="https://www.youtube-nocookie.com/embed/abc"></iframe><span class="rank-hrs" style="color:#ff0000;position:fixed">r</span><h2 class="block-title" data-open-secret-game>7</h2>');
+  expect(out).toContain('youtube-nocookie.com/embed/abc');
+  expect(out).toContain('class="rank-hrs"');
+  expect(out).toContain('color:#ff0000');
+  expect(out).not.toContain('position');
+  expect(out).toContain('data-open-secret-game');
+});
+test('drops non-whitelisted classes but keeps text', () => {
+  expect(sanitizeCharterHtml('<span class="formatted-content evil">t</span>')).toBe('<span>t</span>');
+});
+test('drops unsafe style values', () => {
+  expect(sanitizeCharterHtml('<p style="color:red;background-color:url(x)">t</p>')).not.toContain('url(');
+});
+test('target blank gets rel noopener', () => {
+  const out = sanitizeCharterHtml('<a href="https://a.example" target="_blank">x</a>');
+  expect(out).toContain('rel="noopener noreferrer"');
+});
+test('keeps relative and mailto links', () => {
+  const out = sanitizeCharterHtml('<a href="#page2">a</a><a href="mailto:a@b.c">m</a>');
+  expect(out).toContain('href="#page2"');
+  expect(out).toContain('mailto:a@b.c');
+});
