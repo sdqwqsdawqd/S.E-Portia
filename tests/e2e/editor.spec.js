@@ -285,6 +285,15 @@ test.describe('редактор устава', () => {
     await dialog.getByLabel('Адрес').fill('https://example.com/rules');
     await dialog.getByRole('button', { name: 'Готово' }).click();
     html = await pageHtml(page);
+    // После повторного разбора (смена раздела и возврат) внутренняя ссылка остаётся без target.
+    await page.locator('.nav-list .nav-item').nth(1).click();
+    await expect(sheet(page)).toContainText('Текст второго раздела');
+    await page.locator('.nav-list .nav-item').nth(0).click();
+    await expect(sheet(page).locator('a[href="#page2"]')).toHaveCount(1);
+    await expect(sheet(page).locator('a[href="#page2"]')).not.toHaveAttribute('target', /.*/);
+    await expect(sheet(page).locator('a[href="#page2"]')).not.toHaveAttribute('rel', /.*/);
+    html = await pageHtml(page);
+    expect(html).toMatch(/<a href="#page2">Обычный<\/a>/);
     const external = html.match(/<a [^>]*href="https:\/\/example\.com\/rules"[^>]*>/)?.[0] ?? '';
     expect(external).toContain('target="_blank"');
   });

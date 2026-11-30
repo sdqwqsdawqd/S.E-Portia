@@ -12,18 +12,24 @@ import { Callout } from './callout.js';
 import { Tooltip } from './tooltip.js';
 import { LeadershipCard, LeadershipGrid } from './leadership.js';
 
-/** Ссылка: из классов остаётся только `doc-link`. */
+/**
+ * Ссылка: из классов остаётся только `doc-link`. target/rel берутся ровно из разметки:
+ * у Link по умолчанию target="_blank" и rel="… nofollow", и при каждом разборе ссылка без target
+ * получала бы их (внутренние `#…` открывались бы в новой вкладке).
+ */
 const CharterLink = Link.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
+      target: { default: null, parseHTML: (element) => element.getAttribute('target') },
+      rel: { default: null, parseHTML: (element) => element.getAttribute('rel') },
       class: {
         default: null,
         parseHTML: (element) => (element.classList.contains('doc-link') ? 'doc-link' : null),
       },
     };
   },
-}).configure({ openOnClick: false, autolink: false, HTMLAttributes: { class: null } });
+}).configure({ openOnClick: false, autolink: false, HTMLAttributes: { class: null, target: null, rel: null } });
 
 /** Все расширения редактора устава. */
 export function charterExtensions() {

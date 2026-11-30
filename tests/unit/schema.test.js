@@ -106,6 +106,19 @@ describe('roundTrip сохраняет элементы устава', () => {
     expect(out).toContain('href="#page2"');
   });
 
+  test('links keep their own target/rel: no target is not turned into _blank', () => {
+    const out = roundTrip(block('<a href="https://www.youtube.com/watch?v=x">y</a> <a class="doc-link" href="https://docs.google.com/x" target="_blank">d</a> <a href="#page2">p</a>'));
+    const youtube = out.match(/<a [^>]*href="https:\/\/www\.youtube\.com\/watch\?v=x"[^>]*>/)[0];
+    expect(youtube).not.toContain('target=');
+    expect(youtube).not.toContain('nofollow');
+    const docs = out.match(/<a [^>]*href="https:\/\/docs\.google\.com\/x"[^>]*>/)[0];
+    expect(docs).toContain('target="_blank"');
+    expect(docs).not.toContain('nofollow');
+    const internal = out.match(/<a [^>]*href="#page2"[^>]*>/)[0];
+    expect(internal).not.toContain('target=');
+    expect(internal).not.toContain('rel=');
+  });
+
   test('hard breaks are kept', () => {
     const out = roundTrip(block('a<br>b<br><br>'));
     expect(out).toContain('<p>a<br>b<br><br></p>');
