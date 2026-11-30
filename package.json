@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "pretest": "node scripts/export-backup.mjs tests/fixtures/live/charter.json",
     "test": "vitest run"
   },
   "dependencies": {
