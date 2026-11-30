@@ -77,7 +77,7 @@ test.describe('схема редактора: вид после сохранен
       await page.mouse.move(0, 0);
 
       await page.locator('.nav-list .nav-item').nth(index).click();
-      await expect(page.locator('#paperSectionNumber')).toHaveText(section.num);
+      await expect(page.locator('#right-page-content .a4-docno').first()).toHaveText(`ДОК. № ${section.num}`);
       await expect(page.locator('.paper-turn-sheet')).toHaveCount(0);
 
       const content = page.locator('#right-page-content');

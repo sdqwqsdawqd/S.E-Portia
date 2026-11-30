@@ -85,7 +85,7 @@ test.describe('редактор устава', () => {
     expect(html).toMatch(/(?<!-)color: (#d55449|rgb\(213, 84, 73\))/);
     expect(html).toMatch(/background-color: (#efb84e|rgb\(239, 184, 78\))/);
     expect(html).toContain('font-size: 20px');
-    await expect(page.locator('.editor-status')).toHaveText('Есть несохранённые изменения');
+    await expect(page.locator('.editor-status')).toHaveText(/● Не сохранено: \d+/);
 
     // Последние цвета запоминаются.
     const recent = await page.evaluate(() => JSON.parse(localStorage.getItem('portia-editor-recent-colors')));
@@ -135,7 +135,7 @@ test.describe('редактор устава', () => {
 
     await caretAfter(page, 'Обычный текст');
     await page.getByRole('button', { name: '+ Блок' }).click();
-    await page.getByRole('menuitem', { name: 'Карточка руководства' }).click();
+    await page.getByRole('menuitem', { name: 'Руководство' }).click();
     const card = page.getByRole('dialog', { name: 'Карточка руководства' });
     await card.getByLabel('Ссылка на фото').fill('/S.E-Portia/Portia2.png');
     await card.getByLabel('Имя').fill('Тестовый');
@@ -150,9 +150,9 @@ test.describe('редактор устава', () => {
     expect(html).toContain('<span class="rank-ldrs">Аналитик</span>');
 
     await page.getByRole('button', { name: 'Предпросмотр' }).click();
-    const box = page.locator('#right-page-content .tooltip-box').first();
+    const box = page.locator('#right-page-content .a4-preview .tooltip-box').first();
     await expect(box).toBeHidden();
-    await page.locator('#right-page-content .tooltip').first().hover();
+    await page.locator('#right-page-content .a4-preview .tooltip').first().hover();
     await expect(box).toBeVisible();
     await expect(box).toHaveText('Объяснение термина');
   });

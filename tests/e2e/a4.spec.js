@@ -1,0 +1,126 @@
+import { test, expect } from '@playwright/test';
+import { loadFixture, toCharter, mockSupabase, mockBackup, FIXTURE_MISSING_MESSAGE } from './helpers.js';
+
+const fixture = loadFixture();
+const pad = (n) => String(n).padStart(2, '0');
+
+async function open(page, charter = fixture, waitUntil = 'load') {
+  await mockBackup(page, null);
+  await mockSupabase(page, charter);
+  await page.goto('./', { waitUntil });
+  await expect(page.locator('html')).toHaveAttribute('data-charter-state', 'ready', { timeout: 15000 });
+}
+
+test.describe('страницы A4', () => {
+  test.skip(!fixture, FIXTURE_MISSING_MESSAGE);
+
+  test('section 2 is a stack of equal A4 pages with archive header and footer', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    const charter = toCharter(fixture);
+    const second = charter.sections[1];
+    await page.locator('.nav-list .nav-item').nth(1).click();
+    const pages = page.locator('#right-page-content article.a4-page');
+    await expect(pages.first()).toBeVisible();
+    expect(await pages.count()).toBeGreaterThanOrEqual(2);
+    const sizes = await pages.evaluateAll((els) => els.map((el) => [el.offsetWidth, el.offsetHeight]));
+    sizes.forEach((s) => expect(s).toEqual([794, 1123]));
+    const first = pages.first();
+    await expect(first.locator('.a4-head')).toContainText('KURODZAKURA S.E. · ОТДЕЛ PORTIA');
+    await expect(first.locator('.a4-head')).toContainText(`ДОК. № ${second.num}`);
+    await expect(first.locator('.a4-title')).toContainText('УСТАВ ОТДЕЛА «PORTIA»');
+    await expect(first.locator('.a4-title')).toContainText(`РАЗДЕЛ ${second.num} — ${second.label}`);
+    const total = await pages.count();
+    await expect(first.locator('.a4-foot')).toContainText(`СТР. 1 ИЗ ${total}`);
+    await expect(first.locator('.a4-foot')).toContainText(`УСТАВ PORTIA · РЕД. ${charter.revision}`);
+    await expect(pages.nth(1).locator('.a4-title')).toHaveCount(0);
+    await expect(page.locator('.paper-meta')).toHaveCount(0);
+  });
+
+  test('no page ends with a heading separated from its text', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    const charter = toCharter(fixture);
+    for (let i = 0; i < charter.sections.length; i += 1) {
+      await page.locator('.nav-list .nav-item').nth(i).click();
+      await expect(page.locator('#right-page-content .a4-docno').first()).toHaveText(`ДОК. № ${pad(i + 1)}`);
+      const orphans = await page.locator('#right-page-content article.a4-page').evaluateAll((pages) => pages.slice(0, -1).map((p, n) => {
+        const walker = document.createTreeWalker(p.querySelector('.a4-flow'), NodeFilter.SHOW_TEXT);
+        let last = null;
+        while (walker.nextNode()) if (walker.currentNode.textContent.trim()) last = walker.currentNode;
+        return last?.parentElement?.closest('.block-title, h2, h3') ? `стр. ${n + 1}: ${last.textContent.trim()}` : null;
+      }).filter(Boolean));
+      expect(orphans, `раздел ${i + 1}`).toEqual([]);
+    }
+  });
+
+  test('paragraph text uses the serif font', async ({ page }) => {
+    await open(page);
+    const family = await page.locator('#right-page-content .a4-body .block-text').first().evaluate((el) => getComputedStyle(el).fontFamily);
+    expect(family).toContain('IBM Plex Serif');
+  });
+
+  test('every section uses the same page size', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    const charter = toCharter(fixture);
+    for (let i = 0; i < charter.sections.length; i += 1) {
+      await page.locator('.nav-list .nav-item').nth(i).click();
+      await expect(page.locator('#right-page-content .a4-docno').first()).toHaveText(`ДОК. № ${pad(i + 1)}`);
+      const sizes = await page.locator('#right-page-content article.a4-page').evaluateAll((els) => els.map((el) => [el.offsetWidth, el.offsetHeight]));
+      sizes.forEach((s) => expect(s).toEqual([794, 1123]));
+    }
+  });
+
+  test('on a 375px phone the whole sheet is scaled, nothing scrolls sideways, tooltips stay visible', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await open(page);
+    const zoom = await page.evaluate(() => Number(getComputedStyle(document.getElementById('paperStack')).getPropertyValue('--sheet-zoom')));
+    expect(zoom).toBeGreaterThan(0);
+    expect(zoom).toBeLessThan(0.5);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    const viewport = await page.locator('meta[name="viewport"]').getAttribute('content');
+    expect(viewport).not.toMatch(/user-scalable\s*=\s*no|maximum-scale/);
+    const charter = toCharter(fixture);
+    const withTip = charter.sections.findIndex((s) => charter.pages[s.id].includes('class="tooltip"'));
+    test.skip(withTip < 0, 'в фикстуре нет подсказок');
+    await page.locator('#mobileTabs .mobile-pill').nth(withTip).click();
+    const tip = page.locator('#right-page-content .tooltip').first();
+    await tip.focus();
+    const box = await tip.locator('.tooltip-box').boundingBox();
+    expect(box).not.toBeNull();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(376);
+  });
+
+  test('a broken image does not make the pages re-layout over and over', async ({ page }) => {
+    const charter = JSON.parse(JSON.stringify(fixture));
+    const firstId = toCharter(fixture).sections[0].id;
+    charter.content[firstId] = `${charter.content[firstId]}<p><img src="/S.E-Portia/missing.png" style="width:200px"></p>`;
+    await page.route('**/missing.png', (route) => route.fulfill({ status: 404, body: '' }));
+    await open(page, charter, 'domcontentloaded');
+    await page.waitForTimeout(800);
+    const before = await page.evaluate(() => window.__portiaTest.layoutCount);
+    await page.waitForTimeout(3000);
+    const after = await page.evaluate(() => window.__portiaTest.layoutCount);
+    // Одна перераскладка (например, после шрифтов) допустима; бесконечный цикл давал десятки.
+    expect(after - before).toBeLessThanOrEqual(1);
+  });
+
+  test('a late image causes exactly one relayout', async ({ page }) => {
+    const charter = JSON.parse(JSON.stringify(fixture));
+    const firstId = toCharter(fixture).sections[0].id;
+    charter.content[firstId] = `${charter.content[firstId]}<p><img src="/S.E-Portia/late.png" style="width:200px"></p>`;
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    await page.route('**/late.png', async (route) => { await gate; await route.fulfill({ contentType: 'image/png', body: png }); });
+    await open(page, charter, 'domcontentloaded');
+    await page.waitForTimeout(500);
+    const before = await page.evaluate(() => window.__portiaTest.layoutCount);
+    release();
+    await page.waitForTimeout(800);
+    const after = await page.evaluate(() => window.__portiaTest.layoutCount);
+    expect(after - before).toBe(1);
+  });
+});

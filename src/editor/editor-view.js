@@ -8,9 +8,15 @@ import { cardDialog, confirmDialog, imageDialog, linkDialog, tooltipDialog } fro
 import { openSectionsPanel } from './sections-panel.js';
 import { openHistoryPanel } from './history-panel.js';
 import { nextSectionId } from '../data/content-model.js';
+import { createPageBreaks } from './page-breaks.js';
+import { shortcutOf } from './shortcuts.js';
+import { dismissBoundToast } from './undo-toast.js';
+import { MultiSelect } from './multi-select.js';
+import { openImageMenu, closeImageMenu } from './image-menu.js';
+import { withLeadershipControls } from './leadership-view.js';
 
 const STATUS_SAVED = 'Сохранено';
-const STATUS_DIRTY = 'Есть несохранённые изменения';
+const statusDirty = (count) => `● Не сохранено: ${count}`;
 export const NEW_SECTION_LABEL = 'Новый раздел';
 export const NEW_SECTION_HTML = '<div class="content-block"><h2 class="block-title">Новый раздел</h2><div class="block-text"><p></p></div></div>';
 
@@ -48,8 +54,14 @@ function barButton(label, className, onClick, icon) {
 export function mountEditor({ store, view, charter }) {
   const doc = document;
   const html = doc.documentElement;
-  const content = doc.getElementById('right-page-content');
-  const paper = doc.querySelector('.paper');
+  const paper = doc.getElementById('paperStack');
+  // Лист редактора — одна длинная страница A4; view отдаёт её область текста.
+  const sheetHost = () => view.editHost?.() ?? doc.getElementById('right-page-content');
+  const breaks = createPageBreaks({
+    getHost: sheetHost,
+    getHtml: () => editor?.getHTML() ?? '',
+    measureBreaks: (source) => view.measureBreaks?.(source) ?? [],
+  });
 
   let base = charter; // последняя сохранённая (или загруженная) версия
   const edits = new Map(); // id раздела → { html, baseline } (baseline null — раздела нет в base)
@@ -62,7 +74,8 @@ export function mountEditor({ store, view, charter }) {
   let statusNote = null; // { text, kind } — до следующей правки
 
   const extensions = [
-    ...charterExtensions(),
+    ...withLeadershipControls(charterExtensions(), { getEditor: () => editor, store }),
+    MultiSelect,
     DragHandle.configure({
       render: () => {
         const handle = el('div', 'drag-handle');
@@ -131,6 +144,15 @@ export function mountEditor({ store, view, charter }) {
     return Object.keys(getChangedPages()).length > 0 || deleted.size > 0 || sectionsKey(sections) !== sectionsKey(base.sections);
   }
 
+  /** Изменённые (и добавленные) разделы + удалённые + 1, если у общих разделов другие названия или порядок. */
+  function changeCount() {
+    const baseIds = new Set(base.sections.map((s) => s.id));
+    const ids = new Set(sections.map((s) => s.id));
+    const listChanged = sectionsKey(sections.filter((s) => baseIds.has(s.id)))
+      !== sectionsKey(base.sections.filter((s) => ids.has(s.id)));
+    return Object.keys(getChangedPages()).length + deleted.size + (listChanged ? 1 : 0);
+  }
+
   /** Все разделы для сохранения: сохранённые + правки, без удалённых. */
   function getPages() {
     const pages = { ...base.pages, ...getChangedPages() };
@@ -140,7 +162,7 @@ export function mountEditor({ store, view, charter }) {
 
   function refreshBar() {
     const dirty = isDirty();
-    status.textContent = statusNote?.text ?? (dirty ? STATUS_DIRTY : STATUS_SAVED);
+    status.textContent = statusNote?.text ?? (dirty ? statusDirty(changeCount()) : STATUS_SAVED);
     status.classList.toggle('is-dirty', dirty && statusNote?.kind !== 'error');
     status.classList.toggle('is-error', statusNote?.kind === 'error');
     status.classList.toggle('is-busy', statusNote?.kind === 'saving');
@@ -168,6 +190,8 @@ export function mountEditor({ store, view, charter }) {
   }
 
   function mountSection(id) {
+    // «Вернуть» карточки или картинки относится к прежнему листу — при смене раздела плашка уходит.
+    dismissBoundToast();
     if (!id) return;
     closeColorPicker();
     toolbar.closeMenus();
@@ -179,9 +203,10 @@ export function mountEditor({ store, view, charter }) {
     const entry = edits.get(id);
     const source = entry ? entry.html : base.pages[id] ?? '';
     // Лист посетителя заменяется листом редактора (тот же HTML, тот же вид).
-    content.replaceChildren();
+    const host = sheetHost();
+    host.replaceChildren();
     const instance = new Editor({
-      element: content,
+      element: host,
       extensions,
       injectCSS: false,
       editable: !preview && !busy,
@@ -190,6 +215,13 @@ export function mountEditor({ store, view, charter }) {
       editorProps: {
         attributes: { class: 'charter-editor', 'aria-label': 'Текст раздела', spellcheck: 'true' },
         handleDoubleClickOn: (_view, _pos, node, nodePos) => openNodeDialog(node, nodePos),
+        // Клик по картинке — меню «Заменить ▾».
+        handleClickOn: (pmView, _pos, node, nodePos, _event, direct) => {
+          if (!direct || node.type.name !== 'image' || !editor?.isEditable) return false;
+          const anchor = pmView.nodeDOM(nodePos);
+          if (anchor) openImageMenu(editor, nodePos, anchor, { store });
+          return false;
+        },
       },
     });
     editor = instance;
@@ -200,6 +232,7 @@ export function mountEditor({ store, view, charter }) {
       if (editor !== instance || !entry) return;
       entry.html = instance.getHTML();
       emitChange();
+      breaks.refresh();
     });
     instance.on('transaction', () => {
       if (editor !== instance) return;
@@ -208,6 +241,8 @@ export function mountEditor({ store, view, charter }) {
     });
     toolbar.refresh();
     refreshBar();
+    breaks.refreshNow();
+    if (preview) view.renderPreview?.(instance.getHTML());
   }
 
   function setPreview(on) {
@@ -220,6 +255,8 @@ export function mountEditor({ store, view, charter }) {
     previewButton.title = on ? 'Вернуться к правке' : 'Предпросмотр: как видит посетитель';
     title.textContent = on ? 'Предпросмотр' : 'Редактор';
     editor?.setEditable(!on && !busy);
+    view.renderPreview?.(on ? editor?.getHTML() ?? '' : null);
+    if (!on) breaks.refreshNow();
   }
 
   /** Лист и меню разделов показывают текущее состояние редактора (имена, порядок, новые разделы). */
@@ -245,14 +282,31 @@ export function mountEditor({ store, view, charter }) {
   }
 
   /** Убирает раздел из устава (после сохранения). Последний раздел не удаляется. */
+  /** Удаляет раздел; возвращает снимок для «Вернуть» (или false). */
   function removeSection(id) {
-    if (sections.length <= 1 || !sections.some((s) => s.id === id)) return false;
+    const index = sections.findIndex((s) => s.id === id);
+    if (sections.length <= 1 || index < 0) return false;
+    // Текст храним в самом снимке: после «Сохранить» его уже нет ни в правках, ни в base.
+    const snapshot = { section: { ...sections[index] }, index, html: edits.get(id)?.html ?? base.pages[id] ?? '' };
     sections = renumber(sections.filter((s) => s.id !== id));
     edits.delete(id);
     if (Object.hasOwn(base.pages, id)) deleted.add(id);
     syncView();
     emitChange();
-    return true;
+    return snapshot;
+  }
+
+  /** Возвращает удалённый раздел на прежнее место с его текстом. */
+  function restoreSection(snapshot) {
+    const { section, index, html } = snapshot;
+    if (sections.some((s) => s.id === section.id)) return;
+    const list = [...sections];
+    list.splice(Math.min(index, list.length), 0, { ...section });
+    sections = renumber(list);
+    deleted.delete(section.id);
+    edits.set(section.id, { html, baseline: Object.hasOwn(base.pages, section.id) ? base.pages[section.id] : null });
+    syncView();
+    emitChange();
   }
 
   /**
@@ -319,6 +373,26 @@ export function mountEditor({ store, view, charter }) {
   doc.addEventListener('charter:section-shown', onShown);
   window.addEventListener('beforeunload', onBeforeUnload);
 
+  // Ctrl+S / Ctrl+Z / Ctrl+Y (и Shift) по физическим кнопкам; при открытом диалоге клавиши редактора молчат.
+  function onShortcut(event) {
+    const action = shortcutOf(event);
+    if (!action) return;
+    if (action === 'save') event.preventDefault();
+    if (doc.querySelector('[role="dialog"][aria-modal="true"]')) return;
+    const field = event.target?.closest?.('input, textarea, select');
+    if (action !== 'save' && field) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (action === 'save') {
+      if (!busy) doc.dispatchEvent(new CustomEvent('editor:save-request', { detail: { session } }));
+      return;
+    }
+    if (preview || busy || !editor) return;
+    if (action === 'undo') editor.chain().focus().undo().run();
+    else editor.chain().focus().redo().run();
+  }
+  window.addEventListener('keydown', onShortcut, true);
+
   /** Новая сохранённая версия: правки сбрасываются, текущий лист остаётся, если совпадает с ней. */
   function markSaved(next) {
     base = next;
@@ -339,10 +413,15 @@ export function mountEditor({ store, view, charter }) {
   function destroy() {
     doc.removeEventListener('charter:section-shown', onShown);
     window.removeEventListener('beforeunload', onBeforeUnload);
+    window.removeEventListener('keydown', onShortcut, true);
+    closeImageMenu();
     editor?.destroy();
     editor = null;
     dock.remove();
     html.classList.remove('is-editing', 'is-preview');
+    breaks.destroy();
+    view.renderPreview?.(null);
+    view.setMode?.('read');
   }
 
   const session = {
@@ -352,6 +431,8 @@ export function mountEditor({ store, view, charter }) {
     setSections,
     addSection,
     removeSection,
+    restoreSection,
+    changeCount,
     applyChanges,
     setBusy,
     isBusy: () => busy,
@@ -373,6 +454,7 @@ export function mountEditor({ store, view, charter }) {
     },
   };
 
+  view.setMode?.('edit');
   mountSection(view.currentId());
   return session;
 }

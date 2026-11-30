@@ -475,7 +475,8 @@ export function tooltipDialog(editor, existing = null) {
 }
 
 /** Карточка руководства: фото, имя, должность с цветом ранга, описание. */
-export function cardDialog(editor, store, existing = null) {
+/** insertAt — позиция, куда вставить новую карточку (кнопка «+ Добавить в руководство»). */
+export function cardDialog(editor, store, existing = null, { insertAt = null } = {}) {
   const attrs = existing?.node.attrs ?? {};
   const initial = existing ? parseCardDetails(attrs.detailsHtml) : { name: '', role: '', rank: '', description: '' };
   const fields = {};
@@ -510,6 +511,8 @@ export function cardDialog(editor, store, existing = null) {
       };
       if (existing) {
         updateNodeAt(editor, existing.pos, next);
+      } else if (insertAt !== null) {
+        editor.chain().focus().insertContentAt(insertAt, { type: 'leadershipCard', attrs: next }).run();
       } else if (editor.state.selection.node?.type.name === 'leadershipCard') {
         // Выбрана карточка — новая встаёт в ту же сетку следом.
         editor.chain().focus().insertContentAt(editor.state.selection.to, { type: 'leadershipCard', attrs: next }).run();

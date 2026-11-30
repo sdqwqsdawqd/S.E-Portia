@@ -1,8 +1,8 @@
 export const BOOT_SEEN_KEY = 'portia-charter-boot-seen';
 
-/** Полная заставка только если не reduced-motion, не iframe и не повторный заход в этой вкладке. */
-export function bootMode({ reducedMotion, embedded, seen }) {
-  return !reducedMotion && !embedded && !seen ? 'full' : 'quiet';
+/** Полная заставка, если не iframe и не повторный заход в этой вкладке; настройка анимаций Windows не учитывается. */
+export function bootMode({ embedded, seen }) {
+  return !embedded && !seen ? 'full' : 'quiet';
 }
 
 /** Внутри iframe (PORTIA OS) полноэкранной заставки нет; недоступность top = встроено. */
@@ -24,7 +24,6 @@ export function wasBootSeen(win = window) {
 
 export function detectBootMode(win = window) {
   return bootMode({
-    reducedMotion: Boolean(win.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
     embedded: isEmbedded(win),
     seen: wasBootSeen(win),
   });

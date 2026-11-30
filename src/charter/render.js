@@ -1,10 +1,9 @@
 import { sanitizeCharterHtml } from '../data/sanitize.js';
-import { addButtonWeb, addNavigationWeb, createIdleWeb } from './web.js';
-import { SpiderWalker } from './spider.js';
+import { createStringNav } from './string-nav.js';
 import { createPaperTurn } from './paper-turn.js';
+import { paginateSection } from './paginate.js';
+import { createPage, measureMetrics, measureHost, renderPages, PAGE_WIDTH } from './pages.js';
 import { testHook } from '../test-hook.js';
-
-const pad = (n) => String(n).padStart(2, '0');
 
 const NAVS = [
   { selector: '.nav-list', item: 'nav-item', num: 'nav-num', label: 'nav-label' },
@@ -19,17 +18,14 @@ const NAVS = [
 export function mountCharter(root, charter) {
   const doc = root;
   const win = doc.defaultView;
-  const paper = doc.querySelector('.paper');
+  const paper = doc.getElementById('paperStack');
   const content = doc.getElementById('right-page-content');
-  const number = doc.getElementById('paperSectionNumber');
-  const eyebrow = doc.getElementById('paperEyebrow');
   const status = doc.getElementById('charterStatus');
   const turn = createPaperTurn(paper);
 
   const navs = NAVS
     .map((nav) => ({ ...nav, container: doc.querySelector(nav.selector) }))
     .filter((nav) => nav.container);
-  const scheduleIdleWeb = createIdleWeb(doc, navs.map((nav) => `.${nav.item}`).join(', '));
 
   let state = charter;
   let currentId = null;
@@ -53,7 +49,6 @@ export function mountCharter(root, charter) {
         label.className = nav.label;
         label.textContent = section.label;
         button.append(num, label);
-        addButtonWeb(button);
         nav.container.appendChild(button);
       }
     }
@@ -76,12 +71,69 @@ export function mountCharter(root, charter) {
     }
   }
 
-  function renderSection(section) {
-    number.textContent = section.num;
-    eyebrow.textContent = `Раздел ${section.num} из ${pad(state.sections.length)} — ${section.label}`;
-    content.innerHTML = sanitizeCharterHtml(state.pages[section.id] ?? '');
+  let mode = 'read';
+  let relayoutTimer = 0;
+
+  // Лист уменьшается целиком, чтобы страница A4 помещалась по ширине; разбивка от масштаба не зависит.
+  function applyZoom() {
+    const area = paper.parentElement;
+    const style = win.getComputedStyle(area);
+    const available = area.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const zoom = Math.min(1, Math.max(0.1, available / PAGE_WIDTH));
+    paper.style.setProperty('--sheet-zoom', String(Math.round(zoom * 1000) / 1000));
+  }
+
+  function scheduleRelayout() {
+    win.clearTimeout(relayoutTimer);
+    relayoutTimer = win.setTimeout(() => {
+      const section = state.sections.find((s) => s.id === currentId);
+      if (section && mode === 'read') layout(section);
+    }, 100);
+  }
+
+  // Картинки, ещё не загруженные при разбивке, меняют высоту: одна перераскладка после их загрузки.
+  // Каждый адрес картинки ждём один раз: битая картинка (404) не «загрузится» и в новом листе,
+  // и без этого запоминания вызывала бы перераскладку снова и снова.
+  const settledImages = new Set();
+  function watchImages() {
+    const pending = Array.from(content.querySelectorAll('img'))
+      .filter((img) => !img.complete && !settledImages.has(img.currentSrc || img.src));
+    pending.forEach((img) => {
+      const settle = () => {
+        settledImages.add(img.currentSrc || img.src);
+        scheduleRelayout();
+      };
+      img.addEventListener('load', settle, { once: true });
+      img.addEventListener('error', settle, { once: true });
+    });
+  }
+
+  /** Разбивка HTML раздела на страницы (та же для посетителя, предпросмотра и пунктира редактора). */
+  function paginate(section, html) {
+    const metrics = measureMetrics(doc, section);
+    const host = measureHost(doc, metrics.width);
+    return paginateSection(sanitizeCharterHtml(html ?? ''), {
+      doc, measureHost: host, firstHeight: metrics.firstHeight, pageHeight: metrics.pageHeight,
+    });
+  }
+
+  function layout(section) {
+    const { pages } = paginate(section, state.pages[section.id]);
+    renderPages(content, { pages, section, revision: state.revision });
     // Подсказки доступны с клавиатуры и по касанию (iOS): tabindex добавляется при показе, в текст устава не попадает.
     content.querySelectorAll('.tooltip').forEach((tip) => tip.setAttribute('tabindex', '0'));
+    if (testHook) testHook.layoutCount = (testHook.layoutCount || 0) + 1;
+    watchImages();
+  }
+
+  function renderSection(section) {
+    if (mode === 'edit') {
+      content.replaceChildren(createPage(doc, {
+        section, revision: state.revision, index: 0, total: 1, editing: true,
+      }));
+      return;
+    }
+    layout(section);
   }
 
   function renderStatus() {
@@ -105,8 +157,7 @@ export function mountCharter(root, charter) {
     currentId = section.id;
 
     markActive(section.id);
-    walkers.forEach((walker) => walker.walkTo(section.id));
-    scheduleIdleWeb(section.id);
+    strings.forEach((string) => string.setActive(section.id));
 
     // Если лист прокручен далеко вниз, новый раздел начинается с его верха.
     const paperTop = paper.getBoundingClientRect().top + win.scrollY;
@@ -121,7 +172,7 @@ export function mountCharter(root, charter) {
   function update(next) {
     state = next;
     renderNav();
-    webs.forEach((web) => web.redraw());
+    strings.forEach((string) => string.redraw());
     renderStatus();
 
     const kept = state.sections.find((s) => s.id === currentId);
@@ -132,7 +183,7 @@ export function mountCharter(root, charter) {
     }
     const scrollTop = win.scrollY;
     markActive(kept.id);
-    walkers.forEach((walker) => walker.walkTo(kept.id));
+    strings.forEach((string) => string.setActive(kept.id, { pluck: false }));
     renderSection(kept);
     win.scrollTo({ top: scrollTop });
     announce(kept.id);
@@ -140,19 +191,17 @@ export function mountCharter(root, charter) {
 
   renderNav();
   const abort = new AbortController();
-  const webs = [];
-  const walkers = [];
+  const strings = [];
   // Если сборка упала на полпути, снимаем всё, что успели навесить: повторная попытка начинается с чистого листа.
   const teardown = () => {
     abort.abort();
-    scheduleIdleWeb.cancel();
-    webs.forEach((web) => web.destroy());
-    walkers.forEach((walker) => walker.destroy());
+    strings.forEach((string) => string.destroy());
     for (const nav of navs) nav.container.querySelectorAll('[data-target]').forEach((button) => button.remove());
   };
   try {
-    navs.forEach((nav) => webs.push(addNavigationWeb(nav.container, `.${nav.item}`)));
-    navs.forEach((nav) => walkers.push(new SpiderWalker(nav.container, `.${nav.item}`)));
+    navs.forEach((nav) => strings.push(createStringNav(nav.container, `.${nav.item}`, {
+      orientation: nav.selector === '.nav-list' ? 'vertical' : 'horizontal',
+    })));
     for (const nav of navs) {
       nav.container.addEventListener('click', (event) => {
         const button = event.target.closest('[data-target]');
@@ -170,9 +219,46 @@ export function mountCharter(root, charter) {
     throw error;
   }
 
+  applyZoom();
+  win.addEventListener('resize', applyZoom, { signal: abort.signal });
+  doc.fonts?.ready.then(() => {
+    if (!abort.signal.aborted && mode === 'read' && currentId) scheduleRelayout();
+  });
+
   return {
     show,
     update,
     currentId: () => currentId,
+    /** 'read' — страницы A4; 'edit' — один лист для редактора. */
+    setMode(next) {
+      if (next === mode) return;
+      mode = next;
+      const section = state.sections.find((s) => s.id === currentId);
+      if (section) renderSection(section);
+    },
+    editHost: () => content.querySelector('.a4-page.is-editing .a4-body'),
+    /** Где в длинном листе редактора начнутся страницы 2, 3, … для данного HTML. */
+    measureBreaks(html) {
+      const section = state.sections.find((s) => s.id === currentId);
+      return section ? paginate(section, html).breakTokens : [];
+    },
+    /** Предпросмотр: настоящие страницы поверх скрытого (не уничтоженного) листа редактора; null — убрать. */
+    renderPreview(html) {
+      content.querySelectorAll('.a4-preview').forEach((node) => node.remove());
+      const sheet = content.querySelector('.a4-page.is-editing');
+      if (html === null) {
+        if (sheet) sheet.hidden = false;
+        return;
+      }
+      const section = state.sections.find((s) => s.id === currentId);
+      if (!section) return;
+      const box = doc.createElement('div');
+      box.className = 'a4-preview paper-pages';
+      renderPages(box, { pages: paginate(section, html).pages, section, revision: state.revision });
+      box.querySelectorAll('.tooltip').forEach((tip) => tip.setAttribute('tabindex', '0'));
+      if (sheet) sheet.hidden = true;
+      content.appendChild(box);
+    },
+    relayout: scheduleRelayout,
   };
 }
