@@ -7,6 +7,7 @@
     "build": "vite build",
     "pretest": "node scripts/export-backup.mjs tests/fixtures/live/charter.json",
     "test": "vitest run",
+    "pree2e": "node scripts/export-backup.mjs tests/fixtures/live/charter.json",
     "e2e": "playwright test"
   },
   "dependencies": {

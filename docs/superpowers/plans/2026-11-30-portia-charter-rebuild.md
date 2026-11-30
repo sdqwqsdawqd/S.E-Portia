@@ -4,7 +4,7 @@
 
 **Goal:** Статический сайт устава на GitHub Pages, где текст приходит только из Supabase за заставкой с пауком, обновляется в реальном времени и правится владельцем в TipTap-редакторе; оформление — токены PORTIA OS.
 
-**Architecture:** Vite (ванильный JS, без фреймворка), две страницы-входа: `index.html` (устав) и `owner-login.html`. Посетительская часть — модули `src/data`, `src/boot`, `src/charter`, `src/game`. Редактор — отдельный чанк `src/editor`, грузится динамическим `import()` только после проверки владельца. Сборка и публикация — GitHub Actions → Pages.
+**Architecture:** Vite (ванильный JS, без фреймворка), две страницы-входа: `index.html` (устав) и `owner-login.html`. Посетительская часть — модули `src/data`, `src/boot`, `src/charter`. Редактор — отдельный чанк `src/editor`, грузится динамическим `import()` только после проверки владельца. Сборка и публикация — GitHub Actions → Pages.
 
 **Tech Stack:** Vite (последний стабильный 6.x/7.x), `@supabase/supabase-js` 2.x, TipTap 3.x (`@tiptap/core`, `@tiptap/starter-kit`, `@tiptap/extension-text-style` (TextStyleKit), `@tiptap/extension-text-align`, `@tiptap/extension-image`, `@tiptap/extension-youtube`, `@tiptap/extension-drag-handle`), DOMPurify 3.x, Vitest + jsdom, Playwright (Chromium). Версии фиксируются точно в `package.json` при установке.
 

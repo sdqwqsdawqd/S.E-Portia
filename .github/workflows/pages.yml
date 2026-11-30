@@ -29,6 +29,12 @@ jobs:
       - run: npx vitest run
       # Резервная копия текста устава из Supabase; при сбое сети файл не создаётся.
       - run: node scripts/export-backup.mjs public/charter-backup.json
+      # Если выгрузка не удалась, берём резервную копию с уже опубликованного сайта: сайт не остаётся без неё.
+      - name: Резервная копия с опубликованного сайта (если выгрузка не удалась)
+        run: |
+          if [ ! -f public/charter-backup.json ]; then
+            curl -fsS https://sdqwqsdawqd.github.io/S.E-Portia/charter-backup.json -o public/charter-backup.json || true
+          fi
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
