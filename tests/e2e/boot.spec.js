@@ -18,7 +18,7 @@ test.describe('заставка и загрузка', () => {
     const charter = toCharter(fixture);
     await mockBackup(page, null);
     await mockSupabase(page, fixture, { delayMs: 300 });
-    await page.goto('./');
+    await page.goto('./', { waitUntil: 'commit' });
 
     const screen = page.locator('.boot-screen');
     await expect(screen).toBeVisible();
@@ -52,7 +52,7 @@ test.describe('заставка и загрузка', () => {
     await tune(page, { loadTimeoutMs: 400, backupRetryMs: 600000 });
     await mockSupabase(page, fixture, { delayMs: 4000 });
     await mockBackup(page, fixture);
-    await page.goto('./');
+    await page.goto('./', { waitUntil: 'commit' });
     await expect(page.locator('.boot-line').nth(1)).toContainText('ЗАГРУЗКА УСТАВА… РЕЗЕРВНАЯ КОПИЯ');
     await expect(page.locator('.boot-screen')).toBeHidden({ timeout: 10000 });
     await expect(page.locator(HEADING).first()).toBeVisible();
@@ -79,7 +79,7 @@ test.describe('заставка и загрузка', () => {
     });
     await page.routeWebSocket(/\/realtime\/v1\/websocket/, () => {});
     await mockBackup(page, fixture);
-    await page.goto('./');
+    await page.goto('./', { waitUntil: 'commit' });
     await expect(page.locator('.boot-line').nth(1)).toContainText('РЕЗЕРВНАЯ КОПИЯ');
     down = false;
     await expect(page.locator('#right-page-content h2').first()).toHaveText('Свежий текст', { timeout: 15000 });
@@ -93,7 +93,7 @@ test.describe('заставка и загрузка', () => {
     await tune(page, { loadTimeoutMs: 500 });
     await mockBackup(page, null);
     await mockSupabase(page, fixture, { fail: true });
-    await page.goto('./');
+    await page.goto('./', { waitUntil: 'commit' });
 
     const alert = page.getByRole('alert');
     await expect(alert).toContainText('Устав временно недоступен', { timeout: 10000 });
@@ -115,7 +115,7 @@ test.describe('заставка и загрузка', () => {
   test('second load in same tab is quiet', async ({ page }) => {
     await mockBackup(page, null);
     await mockSupabase(page, fixture);
-    await page.goto('./');
+    await page.goto('./', { waitUntil: 'commit' });
     await expect(page.locator('.boot-screen')).toBeHidden({ timeout: 10000 });
     expect(await page.evaluate(() => sessionStorage.getItem('portia-charter-boot-seen'))).not.toBeNull();
 
@@ -130,7 +130,7 @@ test.describe('заставка и загрузка', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await mockBackup(page, null);
     await mockSupabase(page, fixture, { delayMs: 800 });
-    await page.goto('./');
+    await page.goto('./', { waitUntil: 'commit' });
     await expect(page.locator('.boot-screen')).toHaveAttribute('data-mode', 'full');
     await expect(page.locator('.boot-core img')).toBeVisible();
     const running = await page.locator('.boot-core img').evaluate((img) => img.getAnimations().length);
@@ -161,7 +161,7 @@ test.describe('заставка и загрузка', () => {
       window.__shown = 0;
       document.addEventListener('charter:section-shown', () => { window.__shown += 1; });
     });
-    await page.goto('./');
+    await page.goto('./', { waitUntil: 'commit' });
     const alert = page.getByRole('alert');
     await expect(alert).toContainText('Устав временно недоступен', { timeout: 10000 });
     await expect(page.locator('html')).toHaveAttribute('data-charter-state', 'error');
