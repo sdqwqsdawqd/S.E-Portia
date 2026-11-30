@@ -112,10 +112,14 @@ test.describe('сохранение устава', () => {
     await confirm.getByRole('button', { name: 'Отмена' }).click();
     await expect(sheet(page)).toContainText('правки моя версия');
     expect(await session(page, 'isDirty()')).toBe(true);
+    // Отмена подтверждения не закрывает диалог конфликта: «Скачать мою копию JSON» на месте, фокус внутри него.
+    await expect(confirm).toHaveCount(0);
+    await expect(conflict).toBeVisible();
+    await expect(conflict.getByRole('button', { name: 'Скачать мою копию JSON' })).toBeVisible();
+    await expect(conflict.getByRole('button', { name: 'Загрузить новую версию' })).toBeFocused();
 
     current = snapshot(9, '<div class="content-block"><h2 class="block-title">Чужой пункт</h2><div class="block-text"><p>Чужая правка</p></div></div>');
-    await page.getByRole('button', { name: 'Сохранить' }).click();
-    await dialog(page, 'Устав изменён в другом месте').getByRole('button', { name: 'Загрузить новую версию' }).click();
+    await conflict.getByRole('button', { name: 'Загрузить новую версию' }).click();
     await dialog(page, 'Отбросить ваши правки?').getByRole('button', { name: 'Загрузить новую версию' }).click();
     await expect(sheet(page)).toContainText('Чужая правка');
     await expect(status(page)).toHaveText('Сохранено');
@@ -306,8 +310,11 @@ test.describe('сохранение устава', () => {
     const calls = await openEditor(page, { revisions });
     await page.getByRole('button', { name: 'История' }).click();
     const history = dialog(page, 'История версий');
-    await expect(history.getByText('Версия 7')).toBeVisible();
-    await expect(history.getByText('Версия 6')).toBeVisible();
+    // Открытая версия — первой строкой, только для сведения (без кнопки «Посмотреть»).
+    await expect(history.getByText('Текущая версия 7')).toBeVisible();
+    await expect(history.getByRole('button', { name: 'Посмотреть версию 7' })).toHaveCount(0);
+    await expect(history.getByText('Версия 6', { exact: true })).toBeVisible();
+    await expect(history.getByText('открыта')).toHaveCount(0);
 
     await history.getByRole('button', { name: 'Посмотреть версию 6' }).click();
     const banner = page.locator('.editor-history-banner');

@@ -267,6 +267,29 @@ test.describe('редактор устава', () => {
     expect(await pageHtml(page)).toContain('portia-media/x.webp');
   });
 
+  test('submit during a pending upload is refused and inserts nothing', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__portiaTest = {
+        ...(window.__portiaTest || {}),
+        uploadMedia: () => new Promise(() => {}),
+      };
+    });
+    await openEditor(page);
+    await caretAfter(page, 'Обычный текст');
+    await page.getByRole('button', { name: '+ Блок' }).click();
+    await page.getByRole('menuitem', { name: 'Картинка' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Картинка' });
+    const image = new PNG({ width: 40, height: 30 });
+    image.data.fill(200);
+    await dialog.getByLabel('Файл с компьютера').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: PNG.sync.write(image) });
+    await expect(dialog).toContainText('Загрузка файла…');
+    await expect(dialog.getByLabel('Ссылка на картинку')).toHaveValue('');
+    await dialog.getByRole('button', { name: 'Вставить' }).click();
+    await expect(dialog.getByRole('alert')).toHaveText('Дождитесь окончания загрузки файла');
+    await expect(dialog).toBeVisible();
+    expect(await pageHtml(page)).not.toContain('<img');
+  });
+
   test('links: internal without target, external opens in new tab', async ({ page }) => {
     await openEditor(page);
     await selectText(page, 'Обычный');

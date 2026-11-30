@@ -141,17 +141,25 @@ export function openHistoryPanel({ session, store }) {
   store.listRevisions().then((items) => {
     list.replaceChildren();
     list.removeAttribute('aria-busy');
-    if (!items.length) {
-      list.appendChild(el('li', 'history-empty', 'Сохранённых версий пока нет.'));
+    // charter_revisions хранит заменённые версии, поэтому открытая версия в списке не встречается:
+    // показываем её первой строкой — только для сведения, без «Посмотреть».
+    const current = session.getCharter();
+    const open = Number(current.revision);
+    const currentRow = el('li', 'history-row');
+    const currentInfo = el('div', 'history-info');
+    currentInfo.append(el('span', 'history-num', `Текущая версия ${open}`));
+    if (current.updatedAt) currentInfo.append(el('span', 'history-date', formatRevisionDate(current.updatedAt)));
+    currentRow.appendChild(currentInfo);
+    list.appendChild(currentRow);
+    const past = items.filter((item) => Number(item.revision) !== open);
+    if (!past.length) {
+      list.appendChild(el('li', 'history-empty', 'Прежних версий пока нет.'));
       return;
     }
-    const open = session.getCharter().revision;
-    for (const item of items) {
+    for (const item of past) {
       const row = el('li', 'history-row');
       const info = el('div', 'history-info');
-      const name = el('span', 'history-num', `Версия ${item.revision}`);
-      info.appendChild(name);
-      if (Number(item.revision) === open) info.appendChild(el('span', 'history-badge', 'открыта'));
+      info.appendChild(el('span', 'history-num', `Версия ${item.revision}`));
       info.appendChild(el('span', 'history-date', formatRevisionDate(item.created_at)));
       const button = el('button', 'editor-btn is-compact', 'Посмотреть');
       button.type = 'button';

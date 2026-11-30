@@ -80,6 +80,8 @@ export function mountCharter(root, charter) {
     number.textContent = section.num;
     eyebrow.textContent = `Раздел ${section.num} из ${pad(state.sections.length)} — ${section.label}`;
     content.innerHTML = sanitizeCharterHtml(state.pages[section.id] ?? '');
+    // Подсказки доступны с клавиатуры и по касанию (iOS): tabindex добавляется при показе, в текст устава не попадает.
+    content.querySelectorAll('.tooltip').forEach((tip) => tip.setAttribute('tabindex', '0'));
   }
 
   function renderStatus() {

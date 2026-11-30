@@ -910,17 +910,6 @@ html.is-history .editor-toolbar {
   font-weight: 600;
 }
 
-.history-badge {
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--teal-wash);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: var(--label-spacing);
-  text-transform: uppercase;
-  color: var(--teal);
-}
-
 .history-date {
   flex-basis: 100%;
   font-size: 12.5px;

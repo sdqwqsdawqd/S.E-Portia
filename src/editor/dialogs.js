@@ -72,7 +72,7 @@ export function openDialog({
   for (const item of extra) {
     const el = button(item.label, `editor-btn ${item.danger ? 'is-danger' : ''} ${item.className || ''}`.trim());
     el.addEventListener('click', () => {
-      if (item.onClick() !== false) close();
+      if (item.onClick(el) !== false) close();
     });
     actions.appendChild(el);
   }
@@ -357,24 +357,29 @@ function fileField(field, label) {
   return file;
 }
 
+const PHOTO_HINT = 'Можно выбрать файл (он сожмётся и загрузится) или вставить ссылку.';
+const UPLOADING_ERROR = 'Дождитесь окончания загрузки файла';
+
 /** Поля «файл» + «ссылка»: файл сжимается, загружается и подставляет адрес в поле ссылки. */
 function photoFields(field, store, { fileLabel, urlLabel, value }, status) {
   const file = fileField(field, fileLabel);
-  const url = field({ label: urlLabel, type: 'url', value, placeholder: 'https://…', hint: 'Можно выбрать файл (он сожмётся и загрузится) или вставить ссылку.' });
+  const url = field({ label: urlLabel, type: 'url', value, placeholder: 'https://…', hint: PHOTO_HINT });
+  const hintEl = url.closest('.editor-field').querySelector('.editor-hint');
   file.addEventListener('change', async () => {
     const chosen = file.files?.[0];
     if (!chosen) return;
     status.showError('');
+    status.uploading = true;
     url.disabled = true;
-    const before = url.value;
-    url.value = 'Загрузка…';
+    hintEl.textContent = 'Загрузка файла…';
     try {
       url.value = await uploadImageFile(store, chosen);
     } catch (err) {
-      url.value = before;
       status.showError(err?.message && /[а-я]/i.test(err.message) ? err.message : 'Не удалось загрузить файл. Проверьте вход и попробуйте ещё раз.');
     } finally {
+      status.uploading = false;
       url.disabled = false;
+      hintEl.textContent = PHOTO_HINT;
     }
   });
   return url;
@@ -387,7 +392,7 @@ export function imageDialog(editor, store, existing = null) {
   let alt;
   let width;
   let align;
-  const status = { showError: () => {} };
+  const status = { showError: () => {}, uploading: false };
   const dlg = openDialog({
     title: 'Картинка',
     submitLabel: existing ? 'Готово' : 'Вставить',
@@ -399,8 +404,10 @@ export function imageDialog(editor, store, existing = null) {
       align = field({ label: 'Выравнивание', type: 'select', options: ALIGN_OPTIONS, value: pickClass(attrs.class, ALIGN_OPTIONS, 'media-align-center') });
     },
     onSubmit: () => {
+      if (status.uploading) return UPLOADING_ERROR;
       const src = url.value.trim();
-      if (!isSafeMediaUrl(src)) return URL_ERROR;
+      // Адрес, который уже стоял в картинке (например, `pfp/a.png`), не перепроверяем.
+      if (!(existing && src === attrs.src) && !isSafeMediaUrl(src)) return URL_ERROR;
       const next = { src, alt: alt.value.trim() || null, class: `${width.value} ${align.value}` };
       if (existing) updateNodeAt(editor, existing.pos, next);
       else insertBlock(editor, { type: 'image', attrs: next });
@@ -472,7 +479,7 @@ export function cardDialog(editor, store, existing = null) {
   const attrs = existing?.node.attrs ?? {};
   const initial = existing ? parseCardDetails(attrs.detailsHtml) : { name: '', role: '', rank: '', description: '' };
   const fields = {};
-  const status = { showError: () => {} };
+  const status = { showError: () => {}, uploading: false };
   const dlg = openDialog({
     title: 'Карточка руководства',
     submitLabel: existing ? 'Готово' : 'Вставить',
@@ -485,8 +492,9 @@ export function cardDialog(editor, store, existing = null) {
       fields.description = field({ label: 'Описание', type: 'textarea', rows: 4, value: initial.description });
     },
     onSubmit: () => {
+      if (status.uploading) return UPLOADING_ERROR;
       const photoSrc = fields.photo.value.trim();
-      if (photoSrc && !isSafeMediaUrl(photoSrc)) return URL_ERROR;
+      if (photoSrc && !(existing && photoSrc === attrs.photoSrc) && !isSafeMediaUrl(photoSrc)) return URL_ERROR;
       const values = {
         name: fields.name.value.trim(),
         role: fields.role.value.trim(),

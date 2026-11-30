@@ -46,7 +46,7 @@ export function createCharterStore(client = createClient(SUPABASE_URL, SUPABASE_
   }
 
   async function loadBackup() {
-    const res = await fetch(import.meta.env.BASE_URL + 'charter-backup.json', { cache: 'no-cache' });
+    const res = await fetch(import.meta.env.BASE_URL + 'charter-backup.json', { cache: 'no-cache', signal: AbortSignal.timeout(6000) });
     if (!res.ok) throw new Error('backup_failed');
     const json = await res.json();
     return toCharter(json.content, json.revision, json.updatedAt, 'backup');

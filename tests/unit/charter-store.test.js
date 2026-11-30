@@ -40,7 +40,7 @@ describe('charter-store', () => {
     const c = await store.load({ timeoutMs: 20 });
     expect(c.source).toBe('backup');
     expect(c.revision).toBe(3);
-    expect(fetch).toHaveBeenCalledWith('/charter-backup.json', { cache: 'no-cache' });
+    expect(fetch).toHaveBeenCalledWith('/charter-backup.json', expect.objectContaining({ cache: 'no-cache' }));
   });
 
   it('load throws charter_unavailable when both fail', async () => {
@@ -71,5 +71,27 @@ describe('charter-store', () => {
     const c = await store.save({}, 6);
     expect(c.revision).toBe(7);
     expect(c.source).toBe('supabase');
+  });
+});
+
+describe('charter-store backup timeout', () => {
+  it('gives the backup fetch a 6s abort signal so a stalled backup ends in charter_unavailable', async () => {
+    // AbortSignal.timeout живёт на настоящих таймерах: подменяем его управляемым сигналом.
+    const controller = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal);
+    try {
+      vi.stubGlobal('fetch', vi.fn((url, opts) => new Promise((resolve, reject) => {
+        opts.signal.addEventListener('abort', () => reject(opts.signal.reason));
+      })));
+      const store = createCharterStore(mockClient({ single: async () => ({ data: null, error: { message: 'x' } }) }));
+      const result = expect(store.load({ timeoutMs: 20 })).rejects.toThrow('charter_unavailable');
+      await new Promise((r) => setTimeout(r, 30));
+      expect(timeout).toHaveBeenCalledWith(6000);
+      expect(fetch.mock.calls[0][1].signal).toBe(controller.signal);
+      controller.abort(new Error('timeout'));
+      await result;
+    } finally {
+      timeout.mockRestore();
+    }
   });
 });

@@ -170,7 +170,7 @@ export function createSaveController({ session, store, view }) {
   }
 
   function conflictDialog() {
-    openDialog({
+    const api = openDialog({
       title: 'Устав изменён в другом месте',
       submitLabel: 'Скачать мою копию JSON',
       cancelLabel: 'Продолжить правку',
@@ -182,7 +182,15 @@ export function createSaveController({ session, store, view }) {
         downloadCopy(session);
         return false; // диалог остаётся: дальше — «Загрузить новую версию»
       },
-      extra: [{ label: 'Загрузить новую версию', className: 'is-push-left', onClick: () => { loadLatest(); } }],
+      extra: [{
+        label: 'Загрузить новую версию',
+        className: 'is-push-left',
+        // Диалог закрывается только после подтверждения и успешной загрузки; при отмене фокус возвращается в него.
+        onClick: (btn) => {
+          loadLatest().then((ok) => { if (ok) api.close(); else if (btn.isConnected) btn.focus(); });
+          return false;
+        },
+      }],
     });
   }
 

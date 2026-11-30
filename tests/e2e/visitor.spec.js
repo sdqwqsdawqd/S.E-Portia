@@ -136,6 +136,32 @@ test.describe('посетительская часть', () => {
     await page.screenshot({ path: 'test-results/screens/mobile-375.png', fullPage: false });
   });
 
+  test('tooltips open from the keyboard', async ({ page }) => {
+    const html = '<div class="content-block"><h2 class="block-title">Пункт</h2><div class="block-text"><p>Слово <span class="tooltip">Термин<span class="tooltip-box">Пояснение термина</span></span> в строке</p></div></div>';
+    await mockSupabase(page, {
+      content: { page1: html, __sections: JSON.stringify([{ id: 'page1', label: 'Начало' }]) },
+      revision: 1,
+      updatedAt: null,
+    });
+    await page.goto('./');
+    const tip = page.locator('#right-page-content .tooltip').first();
+    await expect(tip).toHaveAttribute('tabindex', '0');
+    const box = tip.locator('.tooltip-box');
+    await expect(box).toBeHidden();
+    await tip.focus();
+    await expect(box).toBeVisible();
+    await tip.blur();
+    await expect(box).toBeHidden();
+    // Табом: после перехода по вкладкам фокус доходит до подсказки.
+    await page.locator('#right-page-content').evaluate((node) => node.previousElementSibling?.focus?.());
+    await page.keyboard.press('Tab');
+    for (let i = 0; i < 40 && !(await tip.evaluate((node) => node === document.activeElement)); i += 1) {
+      await page.keyboard.press('Tab');
+    }
+    await expect(tip).toBeFocused();
+    await expect(box).toBeVisible();
+  });
+
   test('desktop screenshots', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await mockSupabase(page, fixture);

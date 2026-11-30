@@ -3,17 +3,22 @@ import { testHook } from '../test-hook.js';
 
 export const URL_ERROR = 'Адрес должен начинаться с https:// или http://, либо быть ссылкой внутри сайта (/…, ./…).';
 
-/**
- * Адрес картинки/фото: http(s) (в том числе Supabase Storage) или относительный путь.
- * `javascript:`, `data:`, `vbscript:` и любые другие схемы — нет.
- */
-export function isSafeMediaUrl(value) {
+function isSafeUrl(value, { strictRelative }) {
   const url = String(value ?? '').trim();
   if (!url || /[\s<>"'`\\]/.test(url)) return false;
   if (/^https?:\/\/[^/]/i.test(url)) return true;
   if (url.startsWith('//')) return false;
+  if (strictRelative && !/^(\/|\.\/|\.\.\/)/.test(url)) return false;
   // Относительный путь: до первого «/», «?» или «#» нет двоеточия (иначе это схема).
   return !/^[^/?#]*:/.test(url);
+}
+
+/**
+ * Адрес картинки/фото из диалога: http(s) (в том числе Supabase Storage) или путь, начинающийся
+ * с «/», «./» или «../». Просто слово («Загрузка…») — не адрес. `javascript:`, `data:` и другие схемы — нет.
+ */
+export function isSafeMediaUrl(value) {
+  return isSafeUrl(value, { strictRelative: true });
 }
 
 /** Адрес ссылки: всё, что можно картинке, плюс якорь `#…` и `mailto:`. */
@@ -21,7 +26,7 @@ export function isSafeLinkUrl(value) {
   const url = String(value ?? '').trim();
   if (/^#[^\s<>"'`]*$/.test(url)) return url.length > 1;
   if (/^mailto:[^\s<>"'`]+@[^\s<>"'`]+$/i.test(url)) return true;
-  return isSafeMediaUrl(url);
+  return isSafeUrl(url, { strictRelative: false });
 }
 
 /** Внешняя ссылка (http/https на другой сайт) открывается в новой вкладке; якоря и свой сайт — нет. */
