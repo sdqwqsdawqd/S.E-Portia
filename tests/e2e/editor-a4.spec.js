@@ -53,7 +53,8 @@ test.describe('редактор: пунктир на живом уставе', (
           .map((img) => (img.complete ? null : new Promise((r) => { img.onload = r; img.onerror = r; }))));
       });
       await page.waitForTimeout(700);
-      const dashes = await page.locator('.a4-break').evaluateAll((lines) => lines.map((l) => l.getBoundingClientRect().top - l.closest('.a4-body').getBoundingClientRect().top));
+      await expect(page.locator('.paper-turn-sheet')).toHaveCount(0);
+      const dashes = await page.locator('#right-page-content .a4-break').evaluateAll((lines) => lines.map((l) => l.getBoundingClientRect().top - l.closest('.a4-body').getBoundingClientRect().top));
       await previewButton(page).click();
       const pages = page.locator('#right-page-content .a4-preview article.a4-page');
       await expect(pages.first()).toBeVisible();

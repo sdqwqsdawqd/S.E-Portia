@@ -61,6 +61,17 @@ export function createPager(paper, { turn, onChange }) {
     label.textContent = `Стр. ${index + 1} из ${list.length}`;
     prev.disabled = index <= 0;
     next.disabled = index >= list.length - 1;
+    // Края следующих листов под верхним и загнутый уголок — пока есть куда листать.
+    box.classList.toggle('has-more', index < list.length - 1);
+    box.querySelectorAll('.page-corner').forEach((corner) => corner.remove());
+    if (index < list.length - 1) {
+      const corner = doc.createElement('span');
+      corner.className = 'page-corner';
+      corner.setAttribute('aria-hidden', 'true');
+      corner.title = 'Следующая страница';
+      corner.addEventListener('click', () => go(index + 1));
+      list[index].appendChild(corner);
+    }
     onChange?.(index, list.length);
   }
 
@@ -74,7 +85,8 @@ export function createPager(paper, { turn, onChange }) {
   }
 
   function detach() {
-    box?.classList.remove('is-paged');
+    box?.classList.remove('is-paged', 'has-more');
+    box?.querySelectorAll('.page-corner').forEach((corner) => corner.remove());
     box = null;
     index = 0;
     bar.hidden = true;

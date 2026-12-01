@@ -9,7 +9,9 @@ import { testHook } from '../test-hook.js';
 
 const PAGE_HEIGHT = 1123;
 const MIN_FIT_ZOOM = 0.75;
-const PAGER_ROOM = 72; // панель листания под листом и отступ
+const PAGER_ROOM = 56; // панель листания под планшетом и отступ
+const BOARD_SIDE = 26; // поля доски-планшета (как --board-* в document.css)
+const BOARD_VERTICAL = 74 + 30;
 
 const NAVS = [
   { selector: '.nav-list', item: 'nav-item', num: 'nav-num', label: 'nav-label' },
@@ -88,11 +90,11 @@ export function mountCharter(root, charter) {
     const area = paper.parentElement;
     const style = win.getComputedStyle(area);
     const available = area.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    let zoom = Math.min(1, Math.max(0.1, available / PAGE_WIDTH));
+    let zoom = Math.min(1, Math.max(0.1, available / (PAGE_WIDTH + 2 * BOARD_SIDE)));
     const desktop = win.matchMedia('(min-width: 901px)').matches;
     if (desktop && (mode === 'read' || previewing)) {
       const room = win.innerHeight - parseFloat(style.paddingTop) - PAGER_ROOM;
-      zoom = Math.min(zoom, Math.max(MIN_FIT_ZOOM, Math.min(1, room / PAGE_HEIGHT)));
+      zoom = Math.min(zoom, Math.max(MIN_FIT_ZOOM, Math.min(1, room / (PAGE_HEIGHT + BOARD_VERTICAL))));
     }
     paper.style.setProperty('--sheet-zoom', String(Math.round(zoom * 1000) / 1000));
   }
