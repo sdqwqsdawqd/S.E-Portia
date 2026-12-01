@@ -38,27 +38,66 @@ test.describe('документ на планшете', () => {
     await expect(page.locator('#right-page-content')).not.toHaveClass(/has-more/);
   });
 
-  test('a folded corner flips to the next page; there is none on the last page', async ({ page }) => {
+  test('the corner of the sheet itself is folded: the page is cut there and its back lies on top', async ({ page }) => {
+    await open(page);
+    const sheet = page.locator('#right-page-content > article.a4-page.is-current');
+    expect(await sheet.evaluate((el) => el.style.clipPath)).toMatch(/^polygon\(/);
+    await expect(page.locator('#right-page-content .peel-layer .peel-flap')).toBeVisible();
+    await expect(page.locator('.page-corner')).toHaveCount(0);
+  });
+
+  test('clicking the folded corner flips to the next page; the last page has no fold', async ({ page }) => {
     await open(page);
     const n = await total(page);
-    const corner = page.locator('#right-page-content > article.a4-page.is-current .page-corner');
-    await expect(corner).toHaveCount(1);
-    await corner.click();
+    await page.locator('#right-page-content .peel-grip').click();
     await expect(label(page)).toHaveText(`Стр. 2 из ${n}`);
     for (let i = 2; i < n; i += 1) await page.keyboard.press('ArrowRight');
     await expect(label(page)).toHaveText(`Стр. ${n} из ${n}`);
-    await expect(page.locator('#right-page-content > article.a4-page.is-current .page-corner')).toHaveCount(0);
+    await page.waitForTimeout(900);
+    await expect(page.locator('#right-page-content .peel-layer')).toHaveCount(0);
+    expect(await page.locator('#right-page-content > article.a4-page.is-current').evaluate((el) => el.style.clipPath)).toBe('');
   });
 
-  test('the page lifts by the corner and goes up when flipping forward, comes back down when flipping back', async ({ page }) => {
+  test('pulling the corner bends the sheet after the hand; let go early — it straightens, pull far — it turns', async ({ page }) => {
     await open(page);
-    await page.getByRole('button', { name: 'Следующая страница' }).click();
-    const up = await page.locator('.paper-turn-sheet').evaluate((el) => getComputedStyle(el).animationName);
-    expect(up).toBe('page-lift');
-    await page.waitForTimeout(900);
-    await page.getByRole('button', { name: 'Предыдущая страница' }).click();
-    const back = await page.locator('#right-page-content > article.a4-page.is-current').evaluate((el) => getComputedStyle(el).animationName);
-    expect(back).toBe('page-return');
+    await page.locator('#right-page-content .peel-grip').scrollIntoViewIfNeeded();
+    const grip = await page.locator('#right-page-content .peel-grip').boundingBox();
+    const sheet = await page.locator('#right-page-content > article.a4-page.is-current').boundingBox();
+    const cx = grip.x + grip.width - 6;
+    const cy = grip.y + grip.height - 6;
+    const flapArea = () => page.locator('#right-page-content .peel-flap').evaluate((el) => el.offsetWidth * el.offsetHeight);
+    const rest = await flapArea();
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx - 120, cy - 140, { steps: 8 });
+    expect(await flapArea()).toBeGreaterThan(rest * 4);
+    await page.mouse.up();
+    await page.waitForTimeout(600);
+    await expect(label(page)).toHaveText(/^Стр\. 1 из/);
+    expect(await flapArea()).toBeLessThan(rest * 1.5);
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(sheet.x + sheet.width * 0.2, sheet.y + sheet.height * 0.25, { steps: 12 });
+    await page.mouse.up();
+    await expect(label(page)).toHaveText(/^Стр\. 2 из/);
+  });
+
+  test('turning forward folds the old sheet away like paper; turning back unfolds the new one', async ({ page }) => {
+    await open(page);
+    await page.locator('.pager-next').click();
+    await page.waitForTimeout(200);
+    const turning = page.locator('.paper-turn-sheet');
+    await expect(turning.locator('.peel-flap')).toHaveCount(1);
+    // Под загибом видна новая страница, а не края нижних листов из снимка.
+    await expect(turning.locator('.has-more')).toHaveCount(0);
+    expect(await turning.locator('article.a4-page').first().evaluate((el) => el.style.clipPath)).toMatch(/^polygon\(/);
+    await expect(turning).toHaveCount(0, { timeout: 3000 });
+    await page.locator('.pager-prev').click();
+    await page.waitForTimeout(200);
+    expect(await page.locator('#right-page-content > article.a4-page.is-current').evaluate((el) => el.style.clipPath)).toMatch(/^polygon\(/);
+    await expect(page.locator('.paper-turn-sheet')).toHaveCount(0, { timeout: 3000 });
+    // После возврата — снова маленький загиб в покое.
+    await expect(page.locator('#right-page-content .peel-layer .peel-flap')).toBeVisible();
   });
 
   test('the page buttons are quiet: not stuck over the text, the button at the end fades away', async ({ page }) => {

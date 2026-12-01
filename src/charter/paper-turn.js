@@ -1,11 +1,15 @@
 import { motionOn } from './motion.js';
+import { createPeel, finalPoint } from './peel.js';
 
-// Перелистывание: снимок текущего листа уезжает вверх/вниз поверх нового содержимого.
+const TURN_MS = 780;
+
+// Перелистывание как у бумаги: вперёд — прежний лист загибается от нижнего правого угла и уходит вверх
+// (снимок поверх нового содержимого); назад — новый верхний лист разгибается сверху на стопку.
+// По окончании на paper — событие «paper:turned» (пейджер снова кладёт загиб уголка).
 export function createPaperTurn(paper) {
   const doc = paper.ownerDocument;
   const win = doc.defaultView;
   let current = null;
-  let returning = null;
 
   function captureCurrentSheet() {
     const sheet = doc.createElement('div');
@@ -20,7 +24,15 @@ export function createPaperTurn(paper) {
     return { sheet, height: first?.offsetHeight ?? paper.offsetHeight };
   }
 
-  function turnPaper(snapshot, direction) {
+  /** Лист, который загибается: текущая страница (или лист редактора) внутри root. */
+  const sheetIn = (root) => root.querySelector('article.a4-page.is-current') ?? root.querySelector('article.a4-page');
+
+  /**
+   * @param {{sheet: HTMLElement, height: number}|null} snapshot
+   * @param {number} direction 1 — вперёд, -1 — назад
+   * @param {{from?: number[]}} options from — откуда продолжить загиб (уголок уже тянули рукой)
+   */
+  function turnPaper(snapshot, direction, { from } = {}) {
     current?.cancel();
     paper.querySelectorAll('.paper-turn-sheet').forEach((sheet) => sheet.remove());
     if (!snapshot || !motionOn(doc)) return;
@@ -30,33 +42,50 @@ export function createPaperTurn(paper) {
     paper.style.minHeight = `${Math.max(height, paper.offsetHeight)}px`;
     paper.classList.add('is-turning');
     paper.appendChild(sheet);
+    // Загибы-уголки, скопированные в снимок, — не нужны: снимок загибается целиком.
+    sheet.querySelectorAll('.peel-layer').forEach((layer) => layer.remove());
+    sheet.querySelectorAll('article.a4-page').forEach((page) => { page.style.clipPath = ''; });
+    // Края нижних листов в снимке закрыли бы новую страницу, которая открывается под загибом.
+    sheet.querySelectorAll('.has-more').forEach((node) => node.classList.remove('has-more'));
 
-    let fallbackTimer;
+    let peel = null;
+    let stop = null;
+    let fallbackTimer = 0;
     const animation = { cancel: () => finish() };
-    const onAnimationEnd = (event) => {
-      if (event.target === sheet) finish();
-    };
     function finish() {
       win.clearTimeout(fallbackTimer);
-      sheet.removeEventListener('animationend', onAnimationEnd);
+      stop?.();
+      peel?.clear();
       sheet.remove();
       if (current !== animation) return;
-      returning?.classList.remove('page-return');
-      returning = null;
       paper.classList.remove('is-turning', 'is-returning');
       paper.style.minHeight = '';
       current = null;
+      paper.dispatchEvent(new CustomEvent('paper:turned'));
     }
     current = animation;
-    sheet.addEventListener('animationend', onAnimationEnd);
-    sheet.classList.add(direction > 0 ? 'paper-turn-up' : 'paper-turn-down');
-    // Назад: новый верхний лист опускается сверху на стопку поверх прежнего.
-    returning = direction > 0 ? null : paper.querySelector('.paper-pages article.a4-page.is-current');
-    if (returning) {
+
+    if (direction > 0) {
+      const page = sheetIn(sheet);
+      if (page) {
+        peel = createPeel(page);
+        const { W, H } = peel.size();
+        stop = peel.animate(from ?? [W, H], finalPoint(W, H), TURN_MS, finish);
+      }
+    } else {
+      // Назад: снимок прежнего листа лежит ниже, новый верхний лист разгибается поверх.
+      sheet.classList.add('paper-turn-down');
       paper.classList.add('is-returning');
-      returning.classList.add('page-return');
+      const page = sheetIn(paper.querySelector('.paper-pages') ?? paper);
+      if (page) {
+        page.parentElement.querySelectorAll(':scope > .peel-layer').forEach((layer) => layer.remove());
+        peel = createPeel(page);
+        const { W, H } = peel.size();
+        stop = peel.animate(finalPoint(W, H), [W, H], TURN_MS, finish);
+      }
     }
-    fallbackTimer = win.setTimeout(finish, 850);
+    if (!peel) finish();
+    else fallbackTimer = win.setTimeout(finish, TURN_MS + 400);
   }
 
   return { captureCurrentSheet, turnPaper };
