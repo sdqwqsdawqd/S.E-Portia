@@ -33,10 +33,10 @@ test.describe('фон и картинки', () => {
       document.querySelector('#right-page-content .a4-web')?.getAttribute('src'),
     ].join(' '));
     expect(sources).toContain('web-orb.svg');
-    expect(sources).toContain('web-strands.svg');
     expect(sources).toContain('web-corner.svg');
-    expect(sources).not.toMatch(/web-background|page-web|paper-web/);
-    for (const name of ['web-orb', 'web-strands', 'web-corner', 'seal-spider']) {
+    // Свисающих нитей с пауком на фоне нет.
+    expect(sources).not.toMatch(/web-strands|web-background|page-web|paper-web/);
+    for (const name of ['web-orb', 'web-corner', 'seal-spider']) {
       const ok = await page.evaluate((n) => fetch(`/S.E-Portia/assets/${n}.svg`).then((r) => r.ok && r.headers.get('content-type').includes('svg')), name);
       expect(ok, name).toBe(true);
     }
@@ -48,5 +48,20 @@ test.describe('фон и картинки', () => {
     expect(total).toBeGreaterThan(1);
     await expect(page.locator('#right-page-content .a4-seal')).toHaveCount(1);
     await expect(pages.nth(total - 1).locator('.a4-seal')).toHaveCount(1);
+  });
+
+  test('the big web takes about half the screen, the page web is faint and large', async ({ page }) => {
+    const orb = await page.evaluate(() => {
+      const r = getComputedStyle(document.body, '::before');
+      const w = parseFloat(r.width);
+      const visible = w + parseFloat(r.right); // right отрицательный — часть за краем
+      return visible / window.innerWidth;
+    });
+    expect(orb).toBeGreaterThan(0.42);
+    expect(orb).toBeLessThan(0.6);
+    const corner = await page.locator('#right-page-content .a4-web').first()
+      .evaluate((el) => ({ w: el.getBoundingClientRect().width / parseFloat(getComputedStyle(document.getElementById('paperStack')).getPropertyValue('--sheet-zoom')), o: Number(getComputedStyle(el).opacity) }));
+    expect(corner.w).toBeGreaterThanOrEqual(250);
+    expect(corner.o).toBeLessThanOrEqual(0.25);
   });
 });

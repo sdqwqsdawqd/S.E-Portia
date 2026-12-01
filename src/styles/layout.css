@@ -33,31 +33,17 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Круговая паутина за листом, наполовину уходящая за правый верхний край. */
+/* Круговая паутина за листом: заходит за правый верхний край, видимая часть — около половины экрана. */
 body::before {
   content: '';
   position: fixed;
   z-index: 0;
-  top: -330px;
-  right: -330px;
-  width: 900px;
-  height: 900px;
+  top: -22vw;
+  right: -22vw;
+  width: 72vw;
+  height: 72vw;
   background: url('/assets/web-orb.svg') center / contain no-repeat;
   opacity: 0.2;
-  pointer-events: none;
-}
-
-/* Нити с паучком, свисающие сверху у левого края области листа. */
-body::after {
-  content: '';
-  position: fixed;
-  z-index: 0;
-  top: 0;
-  left: 300px;
-  width: 160px;
-  height: 620px;
-  background: url('/assets/web-strands.svg') top center / contain no-repeat;
-  opacity: 0.32;
   pointer-events: none;
 }
 
@@ -65,11 +51,9 @@ body::after {
   body::before {
     top: -260px;
     right: -420px;
+    width: 900px;
+    height: 900px;
     opacity: 0.14;
-  }
-
-  body::after {
-    display: none;
   }
 }
 
