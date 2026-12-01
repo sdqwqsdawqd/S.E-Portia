@@ -109,13 +109,13 @@ export function mountCharter(root, charter) {
     win.clearTimeout(relayoutTimer);
     relayoutTimer = win.setTimeout(() => {
       const section = state.sections.find((s) => s.id === currentId);
-      if (section && mode === 'read') layout(section, pager.page());
+      if (section && mode === 'read') layout(section, pager.page(), { fresh: true });
     }, 100);
   }
 
-  // Картинки, ещё не загруженные при разбивке, меняют высоту: одна перераскладка после их загрузки.
-  // Каждый адрес картинки ждём один раз: битая картинка (404) не «загрузится» и в новом листе,
-  // и без этого запоминания вызывала бы перераскладку снова и снова.
+  // Картинки, ещё не загруженные при разбивке, могут изменить высоту. Перераскладка нужна, только если
+  // из-за них что-то вылезло за низ листа: после загрузки — одна проверка (см. scheduleCheck), а не
+  // разбивка заново на каждую пришедшую фотографию. Каждый адрес ждём один раз (битая картинка не «загрузится»).
   const settledImages = new Set();
   function watchImages() {
     const pending = Array.from(content.querySelectorAll('img'))
@@ -123,7 +123,7 @@ export function mountCharter(root, charter) {
     pending.forEach((img) => {
       const settle = () => {
         settledImages.add(img.currentSrc || img.src);
-        scheduleRelayout();
+        scheduleCheck();
       };
       img.addEventListener('load', settle, { once: true });
       img.addEventListener('error', settle, { once: true });
@@ -131,8 +131,28 @@ export function mountCharter(root, charter) {
   }
 
   /** Разбивка HTML раздела на страницы (та же для посетителя, предпросмотра и пунктира редактора). */
-  function paginate(section, html) {
+  // Готовые страницы раздела запоминаются: при возврате в раздел текст не разбивается заново.
+  // Ключ — раздел, текст, размер листа и состояние шрифтов; в память попадают только разбивки,
+  // где все картинки уже были загружены (их высота точная). fresh — всегда считать заново.
+  const pageCache = new Map();
+  const CACHE_LIMIT = 24;
+  function paginate(section, html, { fresh = false } = {}) {
     const metrics = measureMetrics(doc, section);
+    const key = [section.id, section.num, section.label, metrics.width, metrics.firstHeight, metrics.pageHeight, doc.fonts?.status ?? '', html ?? ''].join('\u0000');
+    const hit = !fresh && pageCache.get(key);
+    if (hit) return { ...hit, pages: hit.pages.map((page) => page.cloneNode(true)) };
+    if (testHook) testHook.paginateCount = (testHook.paginateCount || 0) + 1;
+    const result = paginateRaw(section, html, metrics);
+    const imagesReady = result.pages.every((page) => Array.from(page.querySelectorAll('img')).every((img) => img.complete));
+    pageCache.delete(key);
+    if (imagesReady && !result.blind) {
+      pageCache.set(key, { ...result, pages: result.pages.map((page) => page.cloneNode(true)) });
+      if (pageCache.size > CACHE_LIMIT) pageCache.delete(pageCache.keys().next().value);
+    }
+    return result;
+  }
+
+  function paginateRaw(section, html, metrics) {
     const host = measureHost(doc, metrics.width);
     // Тест: один раз разбивка «не видит» высоту картинок (как будто они ещё грузились).
     let blind = null;
@@ -143,9 +163,10 @@ export function mountCharter(root, charter) {
       doc.head.appendChild(blind);
     }
     try {
-      return paginateSection(sanitizeCharterHtml(html ?? ''), {
+      const result = paginateSection(sanitizeCharterHtml(html ?? ''), {
         doc, measureHost: host, firstHeight: metrics.firstHeight, pageHeight: metrics.pageHeight,
       });
+      return blind ? { ...result, blind: true } : result;
     } finally {
       blind?.remove();
     }
@@ -168,14 +189,19 @@ export function mountCharter(root, charter) {
     overflowWatch?.disconnect();
     overflowWatch = null;
     if (mode !== 'read' || typeof win.ResizeObserver !== 'function') return;
-    const check = () => {
-      if (mode !== 'read' || !pageOverflows()) return;
-      if (heals >= MAX_HEALS) return;
+    overflowWatch = new win.ResizeObserver(() => scheduleCheck());
+    content.querySelectorAll(':scope > article.a4-page .a4-flow').forEach((flow) => overflowWatch.observe(flow));
+  }
+
+  // Одна проверка после того, как всё затихло (фото приходят по одной — проверяем после паузы).
+  let checkTimer = 0;
+  function scheduleCheck() {
+    win.clearTimeout(checkTimer);
+    checkTimer = win.setTimeout(() => {
+      if (mode !== 'read' || !pageOverflows() || heals >= MAX_HEALS) return;
       heals += 1;
       scheduleRelayout();
-    };
-    overflowWatch = new win.ResizeObserver(check);
-    content.querySelectorAll(':scope > article.a4-page .a4-flow').forEach((flow) => overflowWatch.observe(flow));
+    }, 300);
   }
 
   // Под текстом раздела «Логи» — «Последнее изменение: ДД.ММ.ГГ (ред. N)» (в правку редактора не входит).
@@ -185,8 +211,8 @@ export function mountCharter(root, charter) {
 
   // На телефоне страниц нет: раздел — один длинный лист шириной с экран.
   const isPhone = () => !win.matchMedia('(min-width: 901px)').matches;
-  function pagesFor(section, html) {
-    if (!isPhone()) return paginate(section, html).pages;
+  function pagesFor(section, html, options) {
+    if (!isPhone()) return paginate(section, html, options).pages;
     const flow = doc.createElement('div');
     flow.className = 'a4-flow';
     flow.innerHTML = sanitizeCharterHtml(html ?? '');
@@ -194,8 +220,8 @@ export function mountCharter(root, charter) {
     return [flow];
   }
 
-  function layout(section, startPage = 0) {
-    const pages = pagesFor(section, withChangelog(section, state.pages[section.id]));
+  function layout(section, startPage = 0, options = {}) {
+    const pages = pagesFor(section, withChangelog(section, state.pages[section.id]), options);
     renderPages(content, { pages, section, revision: state.revision });
     pager.attach(content, startPage);
     laidWidth = content.querySelector(':scope > article.a4-page')?.offsetWidth ?? 0;
@@ -307,7 +333,26 @@ export function mountCharter(root, charter) {
   win.addEventListener('resize', applyZoom, { signal: abort.signal });
   doc.fonts?.ready.then(() => {
     if (!abort.signal.aborted && mode === 'read' && currentId) scheduleRelayout();
+    prepareSections();
   });
+
+  // Пока читают первый раздел, остальные разбиваются на страницы в паузах браузера (по одному за паузу),
+  // чтобы первый переход в раздел был мгновенным.
+  function prepareSections() {
+    const idle = win.requestIdleCallback ?? ((cb) => win.setTimeout(() => cb({ timeRemaining: () => 8 }), 200));
+    const queue = () => state.sections.filter((s) => s.id !== currentId);
+    let i = 0;
+    const step = () => {
+      if (abort.signal.aborted || mode !== 'read' || isPhone()) return;
+      const list = queue();
+      if (i >= list.length) return;
+      const section = list[i];
+      i += 1;
+      paginate(section, withChangelog(section, state.pages[section.id]));
+      idle(step, { timeout: 2000 });
+    };
+    idle(step, { timeout: 2000 });
+  }
 
   return {
     show,

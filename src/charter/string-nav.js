@@ -99,21 +99,23 @@ export function createStringNav(container, itemSelector, { orientation }) {
     const corners = live ? [...new Set(plucks.map((p) => p.at))].sort((x, y) => x - y) : [];
     const pts = [0, ...corners, length].map((at) => point(at, b + (live ? displacement(at, bends) : 0)));
     path.setAttribute('d', `M${pts[0]} ${pts.slice(1).map((p) => `L${p}`).join(' ')}`);
-    knots.replaceChildren();
-    for (const { at } of positions) {
-      const c = doc.createElementNS(SVG_NS, 'circle');
+    const want = positions.length + (activeId !== null ? 1 : 0);
+    while (knots.childElementCount < want) knots.appendChild(doc.createElementNS(SVG_NS, 'circle'));
+    while (knots.childElementCount > want) knots.lastElementChild.remove();
+    const circles = knots.children;
+    positions.forEach(({ at }, i) => {
+      const c = circles[i];
       c.setAttribute(vertical ? 'cx' : 'cy', b + (live ? displacement(at, bends) : 0));
       c.setAttribute(vertical ? 'cy' : 'cx', at);
       c.setAttribute('r', KNOT_R);
-      knots.appendChild(c);
-    }
+      c.removeAttribute('class');
+    });
     if (activeId !== null) {
-      const big = doc.createElementNS(SVG_NS, 'circle');
+      const big = circles[positions.length];
       big.setAttribute(vertical ? 'cx' : 'cy', b + (live ? displacement(knotPos, bends) : 0));
       big.setAttribute(vertical ? 'cy' : 'cx', knotPos);
       big.setAttribute('r', ACTIVE_R);
       big.setAttribute('class', 'string-knot-active');
-      knots.appendChild(big);
     }
   }
 

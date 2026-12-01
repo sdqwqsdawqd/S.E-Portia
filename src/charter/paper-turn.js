@@ -11,12 +11,29 @@ export function createPaperTurn(paper) {
   const win = doc.defaultView;
   let current = null;
 
+  // Копия только того, что видно: обёртка и текущая страница (скрытые страницы с фото не копируются).
+  function cloneVisible(node) {
+    const current = node.querySelector(':scope > article.a4-page.is-current');
+    if (current) {
+      const shell = node.cloneNode(false);
+      shell.appendChild(current.cloneNode(true));
+      return shell;
+    }
+    const preview = node.querySelector(':scope > .a4-preview');
+    if (preview) {
+      const shell = node.cloneNode(false);
+      shell.appendChild(cloneVisible(preview));
+      return shell;
+    }
+    return node.cloneNode(true);
+  }
+
   function captureCurrentSheet() {
     const sheet = doc.createElement('div');
     sheet.className = 'paper-turn-sheet';
     Array.from(paper.children)
       .filter((child) => !child.classList.contains('paper-turn-sheet'))
-      .forEach((child) => sheet.appendChild(child.cloneNode(true)));
+      .forEach((child) => sheet.appendChild(cloneVisible(child)));
     sheet.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
     sheet.setAttribute('aria-hidden', 'true');
     sheet.inert = true;

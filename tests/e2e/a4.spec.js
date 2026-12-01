@@ -140,7 +140,7 @@ test.describe('страницы A4', () => {
     expect(after - before).toBeLessThanOrEqual(1);
   });
 
-  test('a late image causes exactly one relayout', async ({ page }) => {
+  test('a late image causes at most one relayout, and nothing sticks out', async ({ page }) => {
     const charter = JSON.parse(JSON.stringify(fixture));
     const firstId = toCharter(fixture).sections[0].id;
     charter.content[firstId] = `${charter.content[firstId]}<p><img src="/S.E-Portia/late.png" style="width:200px"></p>`;
@@ -156,7 +156,11 @@ test.describe('страницы A4', () => {
     release();
     await page.waitForTimeout(800);
     const after = await page.evaluate(() => window.__portiaTest.layoutCount);
-    expect(after - before).toBe(1);
+    expect(after - before).toBeLessThanOrEqual(1);
+    const overflow = await page.evaluate(() => [...document.querySelectorAll('#right-page-content > article.a4-page')]
+      .filter((p) => !p.classList.contains('is-tall'))
+      .some((p) => p.querySelector('.a4-flow').getBoundingClientRect().bottom - p.querySelector('.a4-body').getBoundingClientRect().bottom > 2));
+    expect(overflow).toBe(false);
   });
 
   test('a picture that loads again on a return visit never sticks out of the page', async ({ page }) => {
@@ -224,5 +228,72 @@ test.describe('страницы A4', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect.poll(() => page.locator('#right-page-content > article.a4-page').first().evaluate((el) => el.offsetWidth)).toBe(794);
     await expect.poll(() => page.locator('#right-page-content > article.a4-page').first().evaluate((el) => el.offsetHeight)).toBe(1123);
+  });
+
+  test('a section with many photos arriving one by one is not laid out again for each photo', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    let n = 0;
+    await page.route('**/photo-*.png', async (route) => {
+      n += 1;
+      await new Promise((r) => setTimeout(r, 120 * n)); // приходят по одной
+      await route.fulfill({ contentType: 'image/png', body: png });
+    });
+    const cards = Array.from({ length: 20 }, (_, i) => `<p><img src="/S.E-Portia/photo-${i}.png" style="width:120px;height:120px"> Сотрудник ${i + 1}</p>`).join('');
+    const charter = {
+      content: { page1: `<div class="content-block"><h2 class="block-title">Руководство</h2><div class="block-text">${cards}</div></div>`, __sections: JSON.stringify([{ id: 'page1', label: 'Фото' }]) },
+      revision: 2,
+      updatedAt: null,
+    };
+    await open(page, charter, 'domcontentloaded');
+    await page.evaluate(() => document.fonts.ready);
+    const before = await page.evaluate(() => window.__portiaTest.layoutCount);
+    await page.waitForTimeout(3500);
+    const after = await page.evaluate(() => window.__portiaTest.layoutCount);
+    expect(after - before).toBeLessThanOrEqual(2);
+  });
+
+  test('flipping copies only the visible page for the animation', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    await page.locator('.nav-list .nav-item').nth(1).click();
+    await page.waitForTimeout(1000);
+    const copied = await page.evaluate(() => { document.querySelector('.pager-next').click(); return document.querySelectorAll('.paper-turn-sheet article.a4-page').length; });
+    expect(copied).toBe(1);
+  });
+
+  test('coming back to a section reuses its pages instead of splitting the text again', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    await page.evaluate(() => document.fonts.ready);
+    await page.locator('.nav-list .nav-item').nth(1).click();
+    await page.waitForTimeout(1500);
+    const first = await page.locator('#right-page-content > article.a4-page').count();
+    await page.locator('.nav-list .nav-item').nth(0).click();
+    await page.waitForTimeout(900);
+    const before = await page.evaluate(() => window.__portiaTest.paginateCount);
+    expect(typeof before).toBe('number');
+    expect(before).toBeGreaterThan(0);
+    await page.locator('.nav-list .nav-item').nth(1).click();
+    await page.waitForTimeout(900);
+    expect(await page.evaluate(() => window.__portiaTest.paginateCount)).toBe(before);
+    await expect(page.locator('#right-page-content > article.a4-page')).toHaveCount(first);
+    // Изменился текст раздела — разбивка заново.
+    const charter = toCharter(fixture);
+    const id = charter.sections[1].id;
+    await page.evaluate((c) => window.__portiaTest.emitUpdate(c), { ...charter, revision: charter.revision + 1, pages: { ...charter.pages, [id]: `${charter.pages[id]}<p>Новый абзац</p>` } });
+    await expect(page.locator('#right-page-content')).toContainText('Новый абзац');
+    expect(await page.evaluate(() => window.__portiaTest.paginateCount)).toBeGreaterThan(before);
+  });
+
+  test('other sections are prepared in the background, so the first visit does not split the text', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(3000);
+    const before = await page.evaluate(() => window.__portiaTest.paginateCount);
+    await page.locator('.nav-list .nav-item').nth(2).click();
+    await page.waitForTimeout(600);
+    expect(await page.evaluate(() => window.__portiaTest.paginateCount)).toBe(before);
   });
 });
