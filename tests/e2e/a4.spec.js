@@ -139,4 +139,62 @@ test.describe('страницы A4', () => {
     const after = await page.evaluate(() => window.__portiaTest.layoutCount);
     expect(after - before).toBe(1);
   });
+
+  test('a picture that loads again on a return visit never sticks out of the page', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const tall = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="700"><rect width="600" height="700" fill="#888"/></svg>');
+    // Картинка каждый раз грузится заново и с задержкой (без кэша).
+    await page.route('**/slow-tall.svg*', async (route) => {
+      await new Promise((r) => setTimeout(r, 300));
+      await route.fulfill({ contentType: 'image/svg+xml', headers: { 'cache-control': 'no-store' }, body: tall });
+    });
+    const lines = Array.from({ length: 24 }, (_, i) => `<p>Строка ${i + 1}. Текст раздела для проверки картинок.</p>`).join('');
+    const sections = [{ id: 'page1', label: 'Картинка' }, { id: 'page2', label: 'Другой' }];
+    const charter = {
+      content: {
+        page1: `<div class="content-block"><h2 class="block-title">Пункт</h2><div class="block-text">${lines}<p><img src="/S.E-Portia/slow-tall.svg" class="media-width-100 media-align-center"></p><p>После картинки</p></div></div>`,
+        page2: '<div class="content-block"><h2 class="block-title">Другой</h2><div class="block-text"><p>Текст</p></div></div>',
+        __sections: JSON.stringify(sections),
+      },
+      revision: 3,
+      updatedAt: null,
+    };
+    await open(page, charter);
+    const overflow = () => page.evaluate(() => [...document.querySelectorAll('#right-page-content > article.a4-page')]
+      .map((p) => p.querySelector('.a4-flow').getBoundingClientRect().bottom - p.querySelector('.a4-body').getBoundingClientRect().bottom)
+      .filter((d) => d > 2).length);
+    await expect.poll(overflow, { timeout: 5000 }).toBe(0);
+    // Как при возврате из дискового кэша: картинка в новом листе снова не загружена сразу.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+    await cdp.send('Network.clearBrowserCache');
+    await page.locator('.nav-list .nav-item').nth(1).click();
+    await page.waitForTimeout(700);
+    await page.locator('.nav-list .nav-item').nth(0).click();
+    await page.waitForTimeout(1500);
+    expect(await overflow()).toBe(0);
+  });
+
+  test('if a page ever sticks out at the bottom, the section is laid out again', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const tall = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="700"><rect width="600" height="700" fill="#888"/></svg>');
+    await page.route('**/tall-pic.svg*', (route) => route.fulfill({ contentType: 'image/svg+xml', body: tall }));
+    // Один раз разбивка «не видит» высоту картинок — как когда картинка ещё грузилась.
+    await page.addInitScript(() => { window.__portiaTest = { ...(window.__portiaTest || {}), underMeasureImagesOnce: true }; });
+    const lines = Array.from({ length: 24 }, (_, i) => `<p>Строка ${i + 1}. Текст раздела для проверки картинок.</p>`).join('');
+    const charter = {
+      content: {
+        page1: `<div class="content-block"><h2 class="block-title">Пункт</h2><div class="block-text">${lines}<p><img src="/S.E-Portia/tall-pic.svg" class="media-width-100 media-align-center"></p><p>После картинки</p></div></div>`,
+        __sections: JSON.stringify([{ id: 'page1', label: 'Картинка' }]),
+      },
+      revision: 3,
+      updatedAt: null,
+    };
+    await open(page, charter);
+    const overflow = () => page.evaluate(() => [...document.querySelectorAll('#right-page-content > article.a4-page')]
+      .map((p) => p.querySelector('.a4-flow').getBoundingClientRect().bottom - p.querySelector('.a4-body').getBoundingClientRect().bottom)
+      .filter((d) => d > 2).length);
+    await expect.poll(overflow, { timeout: 5000 }).toBe(0);
+    expect(await page.evaluate(() => window.__portiaTest.underMeasureImagesOnce)).toBe(false);
+  });
 });

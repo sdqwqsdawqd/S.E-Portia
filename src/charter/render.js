@@ -126,9 +126,48 @@ export function mountCharter(root, charter) {
   function paginate(section, html) {
     const metrics = measureMetrics(doc, section);
     const host = measureHost(doc, metrics.width);
-    return paginateSection(sanitizeCharterHtml(html ?? ''), {
-      doc, measureHost: host, firstHeight: metrics.firstHeight, pageHeight: metrics.pageHeight,
+    // Тест: один раз разбивка «не видит» высоту картинок (как будто они ещё грузились).
+    let blind = null;
+    if (testHook?.underMeasureImagesOnce) {
+      testHook.underMeasureImagesOnce = false;
+      blind = doc.createElement('style');
+      blind.textContent = '.a4-measure img { height: 0 !important; }';
+      doc.head.appendChild(blind);
+    }
+    try {
+      return paginateSection(sanitizeCharterHtml(html ?? ''), {
+        doc, measureHost: host, firstHeight: metrics.firstHeight, pageHeight: metrics.pageHeight,
+      });
+    } finally {
+      blind?.remove();
+    }
+  }
+
+  // Страховка: если текст или картинка на показанной странице вылезли за низ листа (картинка догрузилась,
+  // шрифт сменился — что угодно, что разбивка не увидела), раздел раскладывается заново. Не больше 3 раз подряд.
+  const MAX_HEALS = 3;
+  let heals = 0;
+  let overflowWatch = null;
+  function pageOverflows() {
+    return Array.from(content.querySelectorAll(':scope > article.a4-page')).some((sheet) => {
+      const flow = sheet.querySelector('.a4-flow');
+      const body = sheet.querySelector('.a4-body');
+      if (!flow || !body || flow.hasAttribute('data-oversize') || sheet.classList.contains('is-tall')) return false;
+      return flow.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom > 2;
     });
+  }
+  function watchOverflow() {
+    overflowWatch?.disconnect();
+    overflowWatch = null;
+    if (mode !== 'read' || typeof win.ResizeObserver !== 'function') return;
+    const check = () => {
+      if (mode !== 'read' || !pageOverflows()) return;
+      if (heals >= MAX_HEALS) return;
+      heals += 1;
+      scheduleRelayout();
+    };
+    overflowWatch = new win.ResizeObserver(check);
+    content.querySelectorAll(':scope > article.a4-page .a4-flow').forEach((flow) => overflowWatch.observe(flow));
   }
 
   // Под текстом раздела «Логи» — автоматический журнал изменений (в правку редактора не входит).
@@ -140,6 +179,8 @@ export function mountCharter(root, charter) {
     const { pages } = paginate(section, withChangelog(section, state.pages[section.id]));
     renderPages(content, { pages, section, revision: state.revision });
     pager.attach(content, startPage);
+    if (!pageOverflows()) heals = 0;
+    watchOverflow();
     renderSubnav(section);
     // Подсказки доступны с клавиатуры и по касанию (iOS): tabindex добавляется при показе, в текст устава не попадает.
     content.querySelectorAll('.tooltip').forEach((tip) => tip.setAttribute('tabindex', '0'));
@@ -149,6 +190,7 @@ export function mountCharter(root, charter) {
 
   function renderSection(section, startPage = 0) {
     if (mode === 'edit') {
+      overflowWatch?.disconnect();
       pager.detach();
       removeSubnav();
       content.replaceChildren(createPage(doc, {
