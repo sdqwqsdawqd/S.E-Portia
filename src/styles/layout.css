@@ -265,6 +265,21 @@ body::before {
   fill: var(--teal);
 }
 
+/* Вспышка в точке щипка: кольцо расходится и гаснет. */
+.string-nav .string-flash {
+  fill: none;
+  stroke: var(--teal);
+  stroke-width: 1.4;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: string-flash 0.55s ease-out forwards;
+}
+
+@keyframes string-flash {
+  from { transform: scale(0.4); opacity: 0.95; }
+  to { transform: scale(2.6); opacity: 0; }
+}
+
 /* ============ МОБИЛЬНАЯ ШАПКА ============ */
 
 .mobile-bar {
