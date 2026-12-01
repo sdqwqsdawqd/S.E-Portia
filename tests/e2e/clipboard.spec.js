@@ -189,4 +189,38 @@ test.describe('документ на планшете', () => {
     });
     expect(hit).toBe('visible');
   });
+
+  test('after a flip the corner of the new page folds out smoothly, it is flat while the old sheet goes away', async ({ page }) => {
+    await open(page);
+    const flapArea = () => page.evaluate(() => {
+      const flap = document.querySelector('#right-page-content > .peel-layer .peel-flap');
+      return flap && !flap.hidden ? flap.offsetWidth * flap.offsetHeight : 0;
+    });
+    await page.locator('.pager-next').click();
+    await page.waitForTimeout(150);
+    expect(await flapArea()).toBe(0);
+    await expect(page.locator('.paper-turn-sheet')).toHaveCount(0, { timeout: 3000 });
+    // Сразу после переворота уголок только начинает загибаться, потом — обычный загиб.
+    const early = await flapArea();
+    await page.waitForTimeout(500);
+    const rest = await flapArea();
+    expect(rest).toBeGreaterThan(1000);
+    expect(early).toBeLessThan(rest);
+  });
+
+  test('with animations off the corner does not follow the hand: a press just turns the page', async ({ page }) => {
+    await open(page);
+    await page.getByRole('switch', { name: 'Анимации' }).first().click();
+    await page.locator('#right-page-content .peel-grip').scrollIntoViewIfNeeded();
+    const g = await page.locator('#right-page-content .peel-grip').boundingBox();
+    const area = () => page.evaluate(() => { const f = document.querySelector('#right-page-content .peel-flap'); return f.offsetWidth * f.offsetHeight; });
+    // Наведение лишь сразу (без анимации) чуть увеличивает уголок; меряем после него.
+    await page.mouse.move(g.x + g.width - 6, g.y + g.height - 6);
+    const rest = await area();
+    await page.mouse.down();
+    await page.mouse.move(g.x - 150, g.y - 150, { steps: 6 });
+    expect(await area()).toBe(rest);
+    await page.mouse.up();
+    await expect(label(page)).toHaveText(/^Стр\. 2 из/);
+  });
 });
