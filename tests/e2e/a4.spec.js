@@ -130,6 +130,8 @@ test.describe('страницы A4', () => {
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
     await page.route('**/late.png', async (route) => { await gate; await route.fulfill({ contentType: 'image/png', body: png }); });
     await open(page, charter, 'domcontentloaded');
+    // Перераскладка после загрузки шрифтов не должна попасть в замер.
+    await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(500);
     const before = await page.evaluate(() => window.__portiaTest.layoutCount);
     release();
