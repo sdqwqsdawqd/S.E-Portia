@@ -1,3 +1,5 @@
+import { motionOn } from './motion.js';
+
 // Перелистывание: снимок текущего листа уезжает вверх/вниз поверх нового содержимого.
 export function createPaperTurn(paper) {
   const doc = paper.ownerDocument;
@@ -19,7 +21,7 @@ export function createPaperTurn(paper) {
   function turnPaper(snapshot, direction) {
     current?.cancel();
     paper.querySelectorAll('.paper-turn-sheet').forEach((sheet) => sheet.remove());
-    if (!snapshot) return;
+    if (!snapshot || !motionOn(doc)) return;
 
     const { sheet, height } = snapshot;
     sheet.style.height = `${height}px`;

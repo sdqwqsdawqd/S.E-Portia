@@ -1,6 +1,8 @@
 // Нить-струна в меню разделов: в покое неподвижна, при переходе или наведении «щипок» с затухающими колебаниями.
 // Щипок оттягивает струну острым углом в точке раздела (как настоящую струну); новые щипки складываются с ещё
 // не затихшими, поэтому струна отзывается на каждое наведение.
+import { motionOn } from './motion.js';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const FREQUENCY = 5.5;
 const DECAY = 4.2;
@@ -145,6 +147,7 @@ export function createStringNav(container, itemSelector, { orientation }) {
   }
 
   function pluck(at, amp) {
+    if (!motionOn(doc)) return; // анимации выключены на сайте
     // Половинный сдвиг фазы не нужен: синус стартует с нуля, и новый щипок плавно добавляется к прежним.
     plucks.push({ at, amp, start: win.performance.now() });
     if (plucks.length > MAX_PLUCKS) plucks.shift();

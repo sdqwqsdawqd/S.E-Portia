@@ -7,6 +7,7 @@ import { createCharterStore } from './data/charter-store.js';
 import { mountCharter } from './charter/render.js';
 import { createBootScreen } from './boot/boot-screen.js';
 import { detectBootMode } from './boot/boot-mode.js';
+import { initMotionToggles } from './charter/motion.js';
 import { showNotice } from './charter/notice.js';
 import { LOAD_TIMEOUT_MS } from './config.js';
 import { testHook } from './test-hook.js';
@@ -16,6 +17,7 @@ const BACKUP_RETRY_MS = 15000;
 const store = createCharterStore();
 const loadTimeoutMs = testHook?.loadTimeoutMs ?? LOAD_TIMEOUT_MS;
 // Режим выбирается сразу, до загрузки данных.
+initMotionToggles(window);
 const boot = createBootScreen(document.getElementById('bootScreen'), detectBootMode());
 
 let view = null;
