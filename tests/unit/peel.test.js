@@ -43,3 +43,22 @@ describe('peelGeometry', () => {
     expect(restPoint(W, H, 52)).toEqual([W - 52, H - 52]);
   });
 });
+
+describe('the bottom-left corner (turning back)', () => {
+  it('a left dog-ear is the mirror of the right one', () => {
+    const d = 60;
+    const g = peelGeometry(W, H, [d, H - d], 'left');
+    expect(polygonArea(g.page)).toBeCloseTo(W * H - (d * d) / 2, 0);
+    expect(polygonArea(g.flap)).toBeCloseTo((d * d) / 2, 0);
+    g.flap.forEach(([x, y]) => {
+      expect(x).toBeLessThanOrEqual(d + 0.01);
+      expect(y).toBeGreaterThanOrEqual(H - d - 0.01);
+    });
+  });
+
+  it('rest and final points for the left corner are mirrored', () => {
+    expect(restPoint(W, H, 52, 'left')).toEqual([52, H - 52]);
+    const g = peelGeometry(W, H, finalPoint(W, H, 'left'), 'left');
+    expect(polygonArea(g.page)).toBeLessThan(1);
+  });
+});

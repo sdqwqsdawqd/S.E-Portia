@@ -46,22 +46,24 @@ test.describe('документ на планшете', () => {
     await expect(page.locator('.page-corner')).toHaveCount(0);
   });
 
-  test('clicking the folded corner flips to the next page; the last page has no fold', async ({ page }) => {
+  test('clicking the folded corner flips to the next page; the last page has no forward fold', async ({ page }) => {
     await open(page);
     const n = await total(page);
-    await page.locator('#right-page-content .peel-grip').click();
+    await page.locator('#right-page-content .peel-grip:not(.peel-grip-left)').click();
     await expect(label(page)).toHaveText(`Стр. 2 из ${n}`);
     for (let i = 2; i < n; i += 1) await page.keyboard.press('ArrowRight');
     await expect(label(page)).toHaveText(`Стр. ${n} из ${n}`);
     await page.waitForTimeout(900);
-    await expect(page.locator('#right-page-content .peel-layer')).toHaveCount(0);
-    expect(await page.locator('#right-page-content > article.a4-page.is-current').evaluate((el) => el.style.clipPath)).toBe('');
+    // Вперёд листать некуда — правого уголка нет; левый (назад) есть.
+    await expect(page.locator('#right-page-content .peel-flap[data-corner="right"]:visible')).toHaveCount(0);
+    await expect(page.locator('#right-page-content .peel-grip:not(.peel-grip-left)')).toHaveCount(0);
+    await expect(page.locator('#right-page-content .peel-grip-left')).toHaveCount(1);
   });
 
   test('pulling the corner bends the sheet after the hand; let go early — it straightens, pull far — it turns', async ({ page }) => {
     await open(page);
-    await page.locator('#right-page-content .peel-grip').scrollIntoViewIfNeeded();
-    const grip = await page.locator('#right-page-content .peel-grip').boundingBox();
+    await page.locator('#right-page-content .peel-grip:not(.peel-grip-left)').scrollIntoViewIfNeeded();
+    const grip = await page.locator('#right-page-content .peel-grip:not(.peel-grip-left)').boundingBox();
     const sheet = await page.locator('#right-page-content > article.a4-page.is-current').boundingBox();
     const cx = grip.x + grip.width - 6;
     const cy = grip.y + grip.height - 6;
@@ -137,7 +139,7 @@ test.describe('документ на планшете', () => {
     await page.waitForTimeout(300);
     const before = await page.evaluate(() => window.scrollY);
     expect(before).toBeGreaterThan(50);
-    await page.locator('#right-page-content .peel-grip').click();
+    await page.locator('#right-page-content .peel-grip:not(.peel-grip-left)').click();
     await expect(label(page)).toHaveText(/^Стр\. 2 из/);
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => window.scrollY)).toBe(before);
@@ -211,8 +213,8 @@ test.describe('документ на планшете', () => {
   test('with animations off the corner does not follow the hand: a press just turns the page', async ({ page }) => {
     await open(page);
     await page.getByRole('switch', { name: 'Анимации' }).first().click();
-    await page.locator('#right-page-content .peel-grip').scrollIntoViewIfNeeded();
-    const g = await page.locator('#right-page-content .peel-grip').boundingBox();
+    await page.locator('#right-page-content .peel-grip:not(.peel-grip-left)').scrollIntoViewIfNeeded();
+    const g = await page.locator('#right-page-content .peel-grip:not(.peel-grip-left)').boundingBox();
     const area = () => page.evaluate(() => { const f = document.querySelector('#right-page-content .peel-flap'); return f.offsetWidth * f.offsetHeight; });
     // Наведение лишь сразу (без анимации) чуть увеличивает уголок; меряем после него.
     await page.mouse.move(g.x + g.width - 6, g.y + g.height - 6);
@@ -222,5 +224,36 @@ test.describe('документ на планшете', () => {
     expect(await area()).toBe(rest);
     await page.mouse.up();
     await expect(label(page)).toHaveText(/^Стр\. 2 из/);
+  });
+
+  test('turning back by hand: the bottom-left corner is folded from page 2 on, pulling it shows the previous page and turns back', async ({ page }) => {
+    await open(page);
+    await expect(page.locator('#right-page-content .peel-grip-left')).toHaveCount(0);
+    await page.locator('.pager-next').click();
+    await expect(label(page)).toHaveText(/^Стр\. 2 из/);
+    await expect(page.locator('.paper-turn-sheet')).toHaveCount(0, { timeout: 3000 });
+    await page.waitForTimeout(400);
+    await expect(page.locator('#right-page-content .peel-flap[data-corner="left"]')).toBeVisible();
+    const grip = page.locator('#right-page-content .peel-grip-left');
+    await grip.scrollIntoViewIfNeeded();
+    const g = await grip.boundingBox();
+    const sheet = await page.locator('#right-page-content > article.a4-page.is-current').boundingBox();
+    const sx = g.x + 6;
+    const sy = g.y + g.height - 6;
+    // Немного потянули и отпустили — остались на странице 2; под загибом была страница 1.
+    await page.mouse.move(sx, sy);
+    await page.mouse.down();
+    await page.mouse.move(sx + 120, sy - 120, { steps: 6 });
+    await expect(page.locator('#right-page-content > article.a4-page.is-under .a4-foot')).toContainText('СТР. 1');
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+    await expect(label(page)).toHaveText(/^Стр\. 2 из/);
+    await expect(page.locator('#right-page-content > article.a4-page.is-under')).toHaveCount(0);
+    // Потянули далеко — назад на страницу 1.
+    await page.mouse.move(sx, sy);
+    await page.mouse.down();
+    await page.mouse.move(sheet.x + sheet.width * 0.8, sheet.y + sheet.height * 0.25, { steps: 12 });
+    await page.mouse.up();
+    await expect(label(page)).toHaveText(/^Стр\. 1 из/);
   });
 });
