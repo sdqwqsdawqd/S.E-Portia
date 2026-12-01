@@ -87,9 +87,10 @@ export function createPager(paper, { turn }) {
     index = target;
     apply();
     turn.turnPaper(snapshot, direction);
-    // Если читатель внизу страницы, новая начинается с её верха.
+    // Если верх листа ушёл вверх (или под липкую шапку на телефоне), новая страница начинается с её верха.
     const top = paper.getBoundingClientRect().top;
-    if (top < 0) win.scrollTo({ top: Math.max(win.scrollY + top - 12, 0) });
+    const offset = parseFloat(win.getComputedStyle(doc.documentElement).scrollPaddingTop) || 0;
+    if (top < offset) win.scrollTo({ top: Math.max(win.scrollY + top - offset - 12, 0) });
   }
 
   const abort = new AbortController();
@@ -104,7 +105,9 @@ export function createPager(paper, { turn }) {
 
   let touch = null;
   paper.addEventListener('touchstart', (event) => {
-    touch = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+    // Лист увеличен пальцами — движение одним пальцем двигает увеличенный лист, а не листает.
+    const zoomed = (win.visualViewport?.scale ?? 1) > 1.01;
+    touch = event.touches.length === 1 && !zoomed ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
   }, { passive: true, signal: abort.signal });
   paper.addEventListener('touchend', (event) => {
     const end = event.changedTouches[0];

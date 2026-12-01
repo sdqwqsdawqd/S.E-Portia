@@ -82,10 +82,13 @@ export function createStringNav(container, itemSelector, { orientation }) {
   }
 
   // Отклонение струны в точке pos при текущих щипках (bends — смещение каждого щипка сейчас).
+  // Сумма нескольких щипков плавно ограничена, чтобы струна не выходила за свою полосу
+  // (на телефоне под вкладками места мало, снизу — всего несколько пикселей).
   function displacement(pos, bends) {
     let sum = 0;
     plucks.forEach((p, i) => { sum += bends[i] * pluckShape(pos, p.at, length); });
-    return sum;
+    const room = sum >= 0 ? cross - base() - 1 : base() - 1;
+    return room > 0 ? room * Math.tanh(sum / room) : 0;
   }
 
   function draw(bends) {

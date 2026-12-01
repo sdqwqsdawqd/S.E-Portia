@@ -61,6 +61,31 @@ test.describe('листание страниц', () => {
     await expect(label(page)).toHaveText(/^Стр\. 2 из/);
   });
 
+  test('panning a pinch-zoomed page does not flip it', async ({ page }) => {
+    await open(page, { width: 375, height: 812 });
+    await page.evaluate(() => {
+      Object.defineProperty(window.visualViewport, 'scale', { configurable: true, get: () => 2 });
+      const target = document.getElementById('paperStack');
+      const touch = (x) => new Touch({ identifier: 1, target, clientX: x, clientY: 400 });
+      target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch(300)], changedTouches: [touch(300)] }));
+      target.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [touch(120)] }));
+    });
+    await page.waitForTimeout(200);
+    await expect(label(page)).toHaveText(/^Стр. 1 из/);
+  });
+
+  test('on a phone the next page starts below the sticky header', async ({ page }) => {
+    await open(page, { width: 375, height: 420 });
+    await page.evaluate(() => window.scrollBy(0, document.getElementById('paperStack').getBoundingClientRect().top - 50));
+    expect(await page.evaluate(() => Math.round(document.getElementById('paperStack').getBoundingClientRect().top))).toBe(50);
+    await next(page).click();
+    await page.waitForTimeout(300);
+    const top = await page.evaluate(() => document.getElementById('paperStack').getBoundingClientRect().top);
+    const pad = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop));
+    expect(top).toBeGreaterThanOrEqual(pad - 1);
+    expect(top).toBeLessThan(pad + 40);
+  });
+
   test('a one-page section has no pager; switching sections opens page 1', async ({ page }) => {
     await open(page);
     await next(page).click();

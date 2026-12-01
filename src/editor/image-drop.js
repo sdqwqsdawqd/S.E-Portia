@@ -49,14 +49,18 @@ export function createImageDrop({ getEditor, store }) {
   }
 
   async function insertFiles(view, files) {
+    const target = getEditor(); // раздел, куда бросили картинку
     busy += 1;
     show(view, BUSY_TEXT);
     try {
       for (const file of files) {
         const url = await uploadImageFile(store, file);
-        const editor = getEditor();
-        if (!editor || editor.isDestroyed) return;
-        insertBlock(editor, { type: 'image', attrs: { src: url, alt: null, class: 'media-width-100 media-align-center' } });
+        // Пока файл грузился, открыли другой раздел: в чужой раздел картинку не вставляем.
+        if (!target || target.isDestroyed || getEditor() !== target) {
+          showUndoToast(document, { text: 'Картинка загрузилась, но открыт другой раздел — вставьте её ещё раз.', onUndo: () => {}, ms: 6000 });
+          return;
+        }
+        insertBlock(target, { type: 'image', attrs: { src: url, alt: null, class: 'media-width-100 media-align-center' } });
       }
     } catch (error) {
       showUndoToast(document, { text: error.message || 'Не удалось загрузить картинку.', onUndo: () => {}, ms: 4000 });
@@ -108,7 +112,10 @@ export function createImageDrop({ getEditor, store }) {
           },
           handlePaste(view, event) {
             if (!view.editable) return false;
-            const files = imagesOf(event.clipboardData);
+            // Word, Excel и др. кладут вместе с текстом его картинку — тогда вставляем текст, как обычно.
+            const data = event.clipboardData;
+            if (data?.getData('text/html') || data?.getData('text/plain').trim()) return false;
+            const files = imagesOf(data);
             if (!files.length) return false;
             event.preventDefault();
             insertFiles(view, files);

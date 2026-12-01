@@ -84,4 +84,45 @@ test.describe('картинка перетаскиванием и вставко
     await expect.poll(() => pageHtml(page)).toContain('portia-media/drop.webp');
     expect(await page.evaluate(() => window.__uploaded)).toBe(1);
   });
+
+  test('an upload that finishes after switching sections does not land in the other section', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mockBackup(page, null);
+    const two = [{ id: 'page1', label: 'Начало' }, { id: 'page2', label: 'Второй' }];
+    await mockSupabase(page, { content: { page1: PAGE1, page2: '<div class="content-block"><h2 class="block-title">Второй</h2><div class="block-text"><p>Другой текст</p></div></div>', __sections: JSON.stringify(two) }, revision: 2, updatedAt: null });
+    await page.addInitScript((url) => {
+      window.__portiaTest = {
+        ...(window.__portiaTest || {}),
+        ownerSession: { isOwner: true, email: 'owner@example.test' },
+        uploadMedia: () => new Promise((resolve) => { window.__release = () => resolve({ path: 'drop.webp', url }); }),
+      };
+    }, UPLOADED);
+    await page.goto('./?edit=1');
+    await expect(page.locator('#right-page-content .ProseMirror')).toBeVisible();
+    await dragFile(page, 'Текст два');
+    await expect.poll(() => page.evaluate(() => typeof window.__release)).toBe('function');
+    await page.locator('.nav-list .nav-item').nth(1).click();
+    await expect(page.locator('#right-page-content .ProseMirror h2')).toHaveText('Второй');
+    await expect(page.locator('.image-drop-zone')).toBeHidden();
+    await page.evaluate(() => window.__release());
+    await expect(page.locator('.undo-toast')).toBeVisible();
+    const pages = await page.evaluate(() => window.__portiaTest.editorSession.getPages());
+    expect(pages.page2).not.toContain('drop.webp');
+  });
+
+  test('pasting text from Word (html + picture of it) pastes the text, uploads nothing', async ({ page }) => {
+    await openEditor(page);
+    await page.locator('#right-page-content .ProseMirror p', { hasText: 'Текст один' }).click();
+    await page.keyboard.press('End');
+    await page.evaluate((bytes) => {
+      const data = new DataTransfer();
+      data.setData('text/html', '<p>Вставка из Word</p>');
+      data.setData('text/plain', 'Вставка из Word');
+      data.items.add(new File([new Uint8Array(bytes)], 'image.png', { type: 'image/png' }));
+      document.querySelector('#right-page-content .ProseMirror')
+        .dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }));
+    }, png());
+    await expect.poll(() => pageHtml(page)).toContain('Вставка из Word');
+    expect(await page.evaluate(() => window.__uploaded ?? 0)).toBe(0);
+  });
 });

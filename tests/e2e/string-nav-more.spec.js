@@ -49,4 +49,27 @@ test.describe('струна: каждый щипок и длина', () => {
       expect(after).toBeLessThanOrEqual(bottom + 12);
     }
   });
+
+  test('on a phone the string never leaves its strip, however many plucks pile up', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockBackup(page, null);
+    await mockSupabase(page, CHARTER);
+    await page.goto('./');
+    await expect(page.locator('html')).toHaveAttribute('data-charter-state', 'ready', { timeout: 15000 });
+    const pills = page.locator('#mobileTabs .mobile-pill');
+    for (const i of [1, 2, 0]) await pills.nth(i).hover();
+    await pills.nth(1).click();
+    const worst = await page.evaluate(() => new Promise((resolve) => {
+      const svg = document.querySelector('#mobileTabs svg.string-nav');
+      const h = Number(svg.getAttribute('height'));
+      let max = 0;
+      const t0 = performance.now();
+      (function sample() {
+        const nums = svg.querySelector('path').getAttribute('d').match(/-?\d+(\.\d+)?/g).map(Number);
+        nums.filter((_, i) => i % 2 === 1).forEach((y) => { max = Math.max(max, y - h, -y); });
+        if (performance.now() - t0 < 400) requestAnimationFrame(sample); else resolve(max);
+      })();
+    }));
+    expect(worst).toBeLessThanOrEqual(0);
+  });
 });
