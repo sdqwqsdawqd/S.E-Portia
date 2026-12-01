@@ -142,4 +142,15 @@ test.describe('документ на планшете', () => {
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => window.scrollY)).toBe(before);
   });
+
+  test('switching to another section does not flash the next page of the old section under the fold', async ({ page }) => {
+    await open(page);
+    // Первый раздел — на несколько страниц, стоим на первой; переходим во второй раздел.
+    const copied = await page.evaluate(() => {
+      document.querySelectorAll('.nav-list .nav-item')[1].click();
+      const sheet = document.querySelector('.paper-turn-sheet');
+      return { pages: sheet.querySelectorAll('article.a4-page').length, next: sheet.querySelectorAll('.is-next').length };
+    });
+    expect(copied).toEqual({ pages: 1, next: 0 });
+  });
 });
