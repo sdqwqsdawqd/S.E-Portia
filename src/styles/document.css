@@ -124,6 +124,12 @@
   pointer-events: none;
 }
 
+/* Последняя страница с приклеенным коротким хвостом — чуть длиннее листа A4. */
+.a4-page.is-tall {
+  height: auto;
+  min-height: 1123px;
+}
+
 /* Лист редактора: одна длинная страница с той же шапкой. */
 .a4-page.is-editing {
   height: auto;

@@ -7,6 +7,8 @@ const TEXT_BLOCKS = new Set(['P']);
 const HEADINGS = new Set(['H1', 'H2', 'H3', 'H4']);
 const ATOMIC_CLASSES = ['leadership-card', 'tooltip', 'tooltip-box'];
 const MAX_PASSES = 6;
+// Хвост последней страницы не выше этой доли листа приклеивается к предыдущей (она удлиняется).
+export const TAIL_SHARE = 0.25;
 
 const sum = (units, list) => list.reduce((total, i) => total + units[i].height, 0);
 
@@ -320,6 +322,19 @@ export function paginateSection(html, { doc, measureHost, firstHeight, pageHeigh
       }
     });
     if (!overflow) break;
+  }
+
+  // Ради пары строк не листают: короткий хвост остаётся на предыдущей странице, она становится длиннее.
+  if (plan.length > 1) {
+    const last = pages[pages.length - 1];
+    const before = pages[pages.length - 2];
+    const zoomed = last.hasAttribute('data-oversize') || before.hasAttribute('data-oversize');
+    if (!zoomed && measureHeight(measureHost, last) <= pageHeight * TAIL_SHARE) {
+      plan = [...plan.slice(0, -2), [...plan[plan.length - 2], ...plan[plan.length - 1]]];
+      measureHost.replaceChildren(root);
+      pages = buildPages(root, plan, units);
+      pages[pages.length - 1].setAttribute('data-tall', '');
+    }
   }
 
   measureHost.replaceChildren();

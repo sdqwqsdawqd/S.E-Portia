@@ -73,8 +73,16 @@ test.describe('страницы A4', () => {
     for (let i = 0; i < charter.sections.length; i += 1) {
       await page.locator('.nav-list .nav-item').nth(i).click();
       await expect(page.locator('#right-page-content .a4-docno').first()).toHaveText(`ДОК. № ${pad(i + 1)}`);
-      const sizes = await page.locator('#right-page-content article.a4-page').evaluateAll((els) => els.map((el) => [el.offsetWidth, el.offsetHeight]));
-      sizes.forEach((s) => expect(s).toEqual([794, 1123]));
+      const sizes = await page.locator('#right-page-content article.a4-page').evaluateAll((els) => els.map((el) => [el.offsetWidth, el.offsetHeight, el.classList.contains('is-tall')]));
+      sizes.forEach(([w, h, tall], n) => {
+        expect(w).toBe(794);
+        // Только последняя страница может быть удлинённой (приклеен короткий хвост).
+        if (tall) {
+          expect(n).toBe(sizes.length - 1);
+          expect(h).toBeGreaterThanOrEqual(1123);
+          expect(h).toBeLessThanOrEqual(1123 + 260);
+        } else expect(h).toBe(1123);
+      });
     }
   });
 
