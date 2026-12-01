@@ -112,6 +112,24 @@ test.describe('разбивка на страницы', () => {
     expect(big.heights.some((h) => h.tall)).toBe(false);
   });
 
+  test('big lines used as headings inside a paragraph never stay alone at the bottom of a page', async ({ page }) => {
+    for (let before = 6; before <= 16; before += 1) {
+      const lines = (n, w) => Array.from({ length: n }, (_, i) => `${w} ${i + 1}`).join('<br>');
+      const html = '<div class="content-block"><h2 class="block-title">6.5 — Классификация</h2><div class="block-text"><p>'
+        + lines(before, 'текст')
+        + '<br><br><span class="brand-green" style="font-size:18px">Основная линейка&nbsp;<br><br></span>'
+        + '<span style="font-size:22px"><span class="brand-green">ОБЩИЙ УРОВЕНЬ ОПАСНОСТИ</span></span><br><br>'
+        + lines(30, 'пояснение') + '</p></div></div>';
+      const r = await paginateIn(page, html, { firstHeight: 420, pageHeight: 420, width: 420 });
+      expect(r.text).toBe(r.expected);
+      r.htmls.slice(0, -1).forEach((h, n) => {
+        const tail = h.replace(/<[^>]+>/g, '|').split('|').map((t) => t.replace(/&nbsp;/g, ' ').trim()).filter(Boolean).pop();
+        expect([`${before}: стр. ${n + 1}`, tail]).not.toEqual([`${before}: стр. ${n + 1}`, 'Основная линейка']);
+        expect([`${before}: стр. ${n + 1}`, tail]).not.toEqual([`${before}: стр. ${n + 1}`, 'ОБЩИЙ УРОВЕНЬ ОПАСНОСТИ']);
+      });
+    }
+  });
+
   test('an oversized image gets its own page and is marked to shrink', async ({ page }) => {
     const html = '<p>до</p><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" style="width:300px;height:1200px"><p>после</p>';
     const r = await paginateIn(page, html, { firstHeight: 600, pageHeight: 600, width: 400 });

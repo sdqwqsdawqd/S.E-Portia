@@ -102,7 +102,11 @@ export function createPeel(el) {
       flap.hidden = true;
       return g;
     }
-    el.style.clipPath = g.page.length > 2 ? poly(g.page) : 'polygon(0 0, 0 0, 0 0)';
+    // Срезается только сторона за линией сгиба; всё остальное, в том числе за краями листа
+    // (всплывающие подсказки), остаётся видимым.
+    const wide = [[-2 * W, -2 * H], [3 * W, -2 * H], [3 * W, 3 * H], [-2 * W, 3 * H]];
+    const keep = clipHalf(wide, g.m, g.n, -1);
+    el.style.clipPath = keep.length > 2 ? poly(keep) : 'polygon(0 0, 0 0, 0 0)';
     const xs = g.flap.map((p) => p[0]);
     const ys = g.flap.map((p) => p[1]);
     const left = Math.min(...xs);

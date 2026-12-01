@@ -65,6 +65,7 @@ export function createPaperTurn(paper) {
     // Края нижних листов в снимке закрыли бы новую страницу, которая открывается под загибом.
     sheet.querySelectorAll('.has-more').forEach((node) => node.classList.remove('has-more'));
 
+    paper.dispatchEvent(new CustomEvent('paper:turning'));
     let peel = null;
     let stop = null;
     let fallbackTimer = 0;

@@ -2,6 +2,7 @@
 // Листать — кнопками, стрелками ←/→ и свайпом на телефоне. Все страницы остаются в DOM (размер и текст те же),
 // невидимые просто скрыты, поэтому разбивка, поиск по тексту и перелистывание работают как прежде.
 import { createPeel, restPoint } from './peel.js';
+import { motionOn } from './motion.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 // Загиб уголка в покое и под мышью — по ширине листа (на телефоне меньше, чтобы не закрыть номер страницы).
@@ -86,15 +87,22 @@ export function createPager(paper, { turn, onChange }) {
     rest = null;
   }
 
-  function setRest() {
+  /** grow — уголок плавно отгибается из ровного листа (после перелистывания). */
+  function setRest({ grow = false } = {}) {
     clearRest();
     const list = pages();
     if (!box || index >= list.length - 1) return;
     const page = list[index];
     const peel = createPeel(page);
     const { W, H } = peel.size();
-    peel.set(restPoint(W, H, restSize(W)));
-    rest = { peel, page, point: restPoint(W, H, restSize(W)), stop: null };
+    const target = restPoint(W, H, restSize(W));
+    rest = { peel, page, point: target, stop: null };
+    if (grow && motionOn(doc)) {
+      peel.set([W, H]);
+      rest.stop = peel.animate([W, H], target, 320, null);
+    } else {
+      peel.set(target);
+    }
     const grip = doc.createElement('span');
     grip.className = 'peel-grip';
     grip.title = 'Следующая страница — нажмите или потяните за уголок';
@@ -104,8 +112,19 @@ export function createPager(paper, { turn, onChange }) {
 
   function ease(state, to, ms = 180) {
     state.stop?.();
-    state.stop = state.peel.animate(state.point, to, ms, null);
+    // Анимации выключены — уголок встаёт на место сразу.
+    if (motionOn(doc)) state.stop = state.peel.animate(state.point, to, ms, null);
+    else state.peel.set(to);
     state.point = to;
+  }
+
+  /** Пока прежний лист уходит, уголок нового ровный (иначе срез угла виден под уходящим листом). */
+  function flattenRest() {
+    if (!rest) return;
+    rest.stop?.();
+    const { W, H } = rest.peel.size();
+    rest.point = [W, H];
+    rest.peel.set(rest.point);
   }
 
   function wireGrip(grip, state) {
@@ -126,20 +145,31 @@ export function createPager(paper, { turn, onChange }) {
         const scale = rect.width / W || 1;
         return [(e.clientX - rect.left) / scale, (e.clientY - rect.top) / scale];
       };
+      // Анимации выключены — лист не тянется за рукой: нажатие просто перелистывает.
+      const follow = motionOn(doc);
+      let frame = 0;
       const onMove = (e) => {
         if (Math.hypot(e.clientX - startX, e.clientY - startY) > 6) moved = true;
-        if (!moved) return;
+        if (!moved || !follow) return;
         const [x, y] = toPage(e);
         state.point = [Math.min(W, Math.max(-W, x)), Math.min(H, Math.max(-H, y))];
-        state.peel.set(state.point);
+        // Не чаще одного раза за кадр: движения мыши приходят чаще, чем экран успевает рисовать.
+        if (!frame) {
+          frame = win.requestAnimationFrame(() => {
+            frame = 0;
+            if (state.dragging) state.peel.set(state.point);
+          });
+        }
       };
       const onUp = () => {
         grip.removeEventListener('pointermove', onMove);
         grip.removeEventListener('pointerup', onUp);
         grip.removeEventListener('pointercancel', onCancel);
         state.dragging = false;
+        if (frame) win.cancelAnimationFrame(frame);
+        frame = 0;
         const pulled = Math.hypot(W - state.point[0], H - state.point[1]) / Math.hypot(W, H);
-        if (!moved || pulled > TURN_SHARE) go(index + 1, { from: state.point });
+        if (!moved || !follow || pulled > TURN_SHARE) go(index + 1, { from: follow ? state.point : undefined });
         else ease(state, restPoint(W, H, restSize(W)), 260);
       };
       const onCancel = () => {
@@ -189,8 +219,9 @@ export function createPager(paper, { turn, onChange }) {
   }
 
   const abort = new AbortController();
-  // После перелистывания назад новый лист разогнут — снова кладём загиб уголка.
-  paper.addEventListener('paper:turned', () => { if (box) setRest(); }, { signal: abort.signal });
+  // Перелистывание: пока уходит прежний лист, уголок нового ровный; потом плавно отгибается.
+  paper.addEventListener('paper:turning', () => flattenRest(), { signal: abort.signal });
+  paper.addEventListener('paper:turned', () => { if (box) setRest({ grow: true }); }, { signal: abort.signal });
   doc.addEventListener('keydown', (event) => {
     if (!box || bar.hidden || event.defaultPrevented) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;

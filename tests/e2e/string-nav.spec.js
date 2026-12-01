@@ -25,7 +25,7 @@ test.describe('нить-струна в меню', () => {
     await page.locator('.nav-list .nav-item').nth(2).click();
     await page.waitForTimeout(60);
     expect(await path.getAttribute('d')).not.toBe(rest);
-    await page.waitForTimeout(1300);
+    await page.waitForTimeout(2000); // щипок, перелистывание и загиб уголка успевают затихнуть
     const frames = await page.evaluate(() => new Promise((resolve) => {
       let count = 0;
       const original = window.requestAnimationFrame;
