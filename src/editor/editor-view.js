@@ -1,4 +1,5 @@
 // Редактор на листе: один TipTap-редактор на текущий раздел, верхняя панель, предпросмотр, сессия правки.
+import { icon, setIcon } from './icons.js';
 import { Editor, Extension, getSchema } from '@tiptap/core';
 import DragHandle from '@tiptap/extension-drag-handle';
 import { charterExtensions, htmlToDoc } from './schema/index.js';
@@ -16,7 +17,7 @@ import { openImageMenu, closeImageMenu } from './image-menu.js';
 import { withLeadershipControls } from './leadership-view.js';
 
 const STATUS_SAVED = 'Сохранено';
-const statusDirty = (count) => `● Не сохранено: ${count}`;
+const statusDirty = (count) => `Не сохранено: ${count}`;
 export const NEW_SECTION_LABEL = 'Новый раздел';
 export const NEW_SECTION_HTML = '<div class="content-block"><h2 class="block-title">Новый раздел</h2><div class="block-text"><p></p></div></div>';
 
@@ -31,15 +32,12 @@ function el(tag, className, text) {
   return node;
 }
 
-function barButton(label, className, onClick, icon) {
+function barButton(label, className, onClick, iconName) {
   const button = el('button', `editor-btn ${className}`.trim());
   button.type = 'button';
-  if (icon) {
-    button.append(el('span', 'tool-icon', icon), el('span', 'tool-text', label));
-    button.setAttribute('aria-label', label);
-  } else {
-    button.textContent = label;
-  }
+  // Значок и подпись; подпись можно сменить через .tool-text (aria-label — постоянное имя кнопки).
+  button.append(icon(iconName), el('span', 'tool-text', label));
+  button.setAttribute('aria-label', label);
   button.title = label;
   button.addEventListener('mousedown', (event) => event.preventDefault());
   button.addEventListener('click', onClick);
@@ -107,20 +105,20 @@ export function mountEditor({ store, view, charter }) {
   const title = el('span', 'editor-bar-title', 'Редактор');
   const status = el('span', 'editor-status', STATUS_SAVED);
   status.setAttribute('role', 'status');
-  const undo = barButton('Отменить', 'editor-only is-compact', () => editor?.chain().focus().undo().run(), '↶');
-  const redo = barButton('Повторить', 'editor-only is-compact', () => editor?.chain().focus().redo().run(), '↷');
+  const undo = barButton('Отменить', 'editor-only is-compact', () => editor?.chain().focus().undo().run(), 'undo');
+  const redo = barButton('Повторить', 'editor-only is-compact', () => editor?.chain().focus().redo().run(), 'redo');
   undo.title = 'Отменить (Ctrl+Z)';
   redo.title = 'Повторить (Ctrl+Shift+Z)';
-  const previewButton = barButton('Предпросмотр', 'editor-preview-toggle', () => setPreview(!preview));
+  const previewButton = barButton('Предпросмотр', 'editor-preview-toggle', () => setPreview(!preview), 'eye');
   previewButton.setAttribute('aria-pressed', 'false');
-  const sectionsButton = barButton('Разделы', 'editor-only editor-panel-btn', () => openSectionsPanel(session), '≡');
+  const sectionsButton = barButton('Разделы', 'editor-only editor-panel-btn', () => openSectionsPanel(session), 'sections');
   sectionsButton.title = 'Разделы: добавить, переименовать, переставить, удалить';
-  const historyButton = barButton('История', 'editor-only editor-panel-btn', () => openHistoryPanel({ session, store }), '◷');
+  const historyButton = barButton('История', 'editor-only editor-panel-btn', () => openHistoryPanel({ session, store }), 'history');
   historyButton.title = 'История версий';
   const save = barButton('Сохранить', 'editor-only is-primary', () => {
     doc.dispatchEvent(new CustomEvent('editor:save-request', { detail: { session } }));
-  });
-  const exit = barButton('Выйти', 'editor-only editor-exit', () => exitEditor());
+  }, 'save');
+  const exit = barButton('Выйти', 'editor-only editor-exit', () => exitEditor(), 'exit');
   exit.title = 'Выйти из редактора';
   const statusWrap = el('div', 'editor-bar-status');
   statusWrap.append(title, status);
@@ -251,7 +249,9 @@ export function mountEditor({ store, view, charter }) {
     toolbar.closeMenus();
     html.classList.toggle('is-preview', on);
     previewButton.setAttribute('aria-pressed', on ? 'true' : 'false');
-    previewButton.textContent = on ? 'Вернуться к правке' : 'Предпросмотр';
+    previewButton.querySelector('.tool-text').textContent = on ? 'Вернуться к правке' : 'Предпросмотр';
+    previewButton.setAttribute('aria-label', on ? 'Вернуться к правке' : 'Предпросмотр');
+    setIcon(previewButton.querySelector('.tool-icon'), on ? 'edit' : 'eye');
     previewButton.title = on ? 'Вернуться к правке' : 'Предпросмотр: как видит посетитель';
     title.textContent = on ? 'Предпросмотр' : 'Редактор';
     editor?.setEditable(!on && !busy);

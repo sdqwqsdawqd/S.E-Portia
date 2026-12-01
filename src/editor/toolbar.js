@@ -1,4 +1,5 @@
 // Панель форматирования: толщина, начертание, цвета, размер, выравнивание, стили устава, списки, «+ Блок».
+import { icon, setIcon } from './icons.js';
 import { multiChain } from './multi-select.js';
 import { closeColorPicker, openColorPicker } from './color-picker.js';
 import {
@@ -16,10 +17,10 @@ const WEIGHTS = [
 const SIZES = ['12px', '14px', '16px', '18px', '20px', '24px'];
 
 const ALIGNS = [
-  { value: 'left', label: 'По левому краю', icon: '⇤' },
-  { value: 'center', label: 'По центру', icon: '↔' },
-  { value: 'right', label: 'По правому краю', icon: '⇥' },
-  { value: 'justify', label: 'По ширине', icon: '☰' },
+  { value: 'left', label: 'По левому краю', icon: 'align-left' },
+  { value: 'center', label: 'По центру', icon: 'align-center' },
+  { value: 'right', label: 'По правому краю', icon: 'align-right' },
+  { value: 'justify', label: 'По ширине', icon: 'align-justify' },
 ];
 
 export const CHARTER_STYLES = [
@@ -98,6 +99,8 @@ function menuButton({ label, text, className = '', items, align = 'left' }) {
         paper.setAttribute('aria-hidden', 'true');
         paper.appendChild(el('span', item.sample, 'Аа'));
         entry.appendChild(paper);
+      } else if (item.icon) {
+        entry.appendChild(icon(item.icon, 'editor-menu-icon'));
       } else if (item.swatch) {
         const sw = el('span', 'editor-swatch');
         sw.style.setProperty('--swatch', item.swatch);
@@ -190,12 +193,21 @@ function group(label, ...children) {
   return node;
 }
 
-/** Текст с подписью, которую на телефоне видно только как значок. */
-function iconLabel(icon, text) {
+/** Значок с подписью, которую на телефоне не видно. */
+function iconLabel(name, text) {
   const frag = document.createDocumentFragment();
-  frag.append(el('span', 'tool-icon', icon), el('span', 'tool-text', text));
+  frag.append(icon(name), el('span', 'tool-text', text));
   return frag;
 }
+
+/** Только значок (подпись — в aria-label и подсказке). */
+function iconOnly(name) {
+  const frag = document.createDocumentFragment();
+  frag.append(icon(name));
+  return frag;
+}
+
+const caret = () => icon('caret', 'tool-caret');
 
 /**
  * Панель форматирования. getEditor() — редактор текущего раздела.
@@ -216,7 +228,7 @@ export function createToolbar({ getEditor, store }) {
   // ---- Толщина и начертание ----
   const weightLabel = el('span', 'tool-text', 'Обычный');
   const weightContent = document.createDocumentFragment();
-  weightContent.append(el('span', 'tool-icon tool-icon-weight', 'Ж'), weightLabel, el('span', 'tool-caret', '▾'));
+  weightContent.append(icon('bold', 'tool-icon-weight'), weightLabel, caret());
   const weight = menuButton({
     label: 'Толщина текста',
     text: weightContent,
@@ -228,15 +240,15 @@ export function createToolbar({ getEditor, store }) {
       onSelect: run((editor) => chain(editor).setFontWeight(w.value).run()),
     })),
   });
-  const italic = toolButton({ label: 'Курсив', text: 'К', className: 'tool-italic', onClick: run((e) => chain(e).toggleItalic().run()) });
-  const underline = toolButton({ label: 'Подчёркнутый', text: 'Ч', className: 'tool-underline', onClick: run((e) => chain(e).toggleUnderline().run()) });
-  const strike = toolButton({ label: 'Зачёркнутый', text: 'З', className: 'tool-strike', onClick: run((e) => chain(e).toggleStrike().run()) });
+  const italic = toolButton({ label: 'Курсив', text: iconOnly('italic'), className: 'tool-italic', onClick: run((e) => chain(e).toggleItalic().run()) });
+  const underline = toolButton({ label: 'Подчёркнутый', text: iconOnly('underline'), className: 'tool-underline', onClick: run((e) => chain(e).toggleUnderline().run()) });
+  const strike = toolButton({ label: 'Зачёркнутый', text: iconOnly('strike'), className: 'tool-strike', onClick: run((e) => chain(e).toggleStrike().run()) });
 
   // ---- Цвета ----
-  const colorButton = (label, icon, attr, set, unset) => {
+  const colorButton = (label, iconName, attr, set, unset) => {
     const content = document.createDocumentFragment();
     const bar = el('span', 'tool-color-bar');
-    content.append(el('span', 'tool-icon', icon), bar);
+    content.append(icon(iconName), bar);
     const button = toolButton({
       label,
       text: content,
@@ -258,14 +270,14 @@ export function createToolbar({ getEditor, store }) {
     button.setAttribute('aria-expanded', 'false');
     return { button, bar };
   };
-  const textColor = colorButton('Цвет текста', 'А', 'color', (c, hex) => c.setColor(hex), (c) => c.unsetColor());
-  const bgColor = colorButton('Цвет фона', '▆', 'backgroundColor', (c, hex) => c.setBackgroundColor(hex), (c) => c.unsetBackgroundColor());
+  const textColor = colorButton('Цвет текста', 'text-color', 'color', (c, hex) => c.setColor(hex), (c) => c.unsetColor());
+  const bgColor = colorButton('Цвет фона', 'fill', 'backgroundColor', (c, hex) => c.setBackgroundColor(hex), (c) => c.unsetBackgroundColor());
   bgColor.button.classList.add('tool-bg');
 
   // ---- Размер и выравнивание ----
   const sizeLabel = el('span', 'tool-text', 'Размер');
   const sizeContent = document.createDocumentFragment();
-  sizeContent.append(el('span', 'tool-icon', 'Aa'), sizeLabel, el('span', 'tool-caret', '▾'));
+  sizeContent.append(icon('size'), sizeLabel, caret());
   const size = menuButton({
     label: 'Размер текста',
     text: sizeContent,
@@ -279,15 +291,15 @@ export function createToolbar({ getEditor, store }) {
       })),
     ],
   });
-  const alignIcon = el('span', 'tool-icon', '⇤');
+  const alignIcon = icon('align-left');
   const alignContent = document.createDocumentFragment();
-  alignContent.append(alignIcon, el('span', 'tool-caret', '▾'));
+  alignContent.append(alignIcon, caret());
   const align = menuButton({
     label: 'Выравнивание',
     text: alignContent,
     items: () => ALIGNS.map((a) => ({
       label: a.label,
-      hint: a.icon,
+      icon: a.icon,
       active: () => getEditor()?.isActive({ textAlign: a.value }),
       onSelect: run((e) => (a.value === 'left' ? chain(e).unsetTextAlign().run() : chain(e).setTextAlign(a.value).run())),
     })),
@@ -295,7 +307,7 @@ export function createToolbar({ getEditor, store }) {
 
   // ---- Стили устава ----
   const stylesContent = document.createDocumentFragment();
-  stylesContent.append(el('span', 'tool-icon tool-icon-styles', '◆'), el('span', 'tool-text', 'Стили устава'), el('span', 'tool-caret', '▾'));
+  stylesContent.append(icon('web', 'tool-icon-styles'), el('span', 'tool-text', 'Стили устава'), caret());
   const styles = menuButton({
     label: 'Стили устава',
     text: stylesContent,
@@ -324,9 +336,9 @@ export function createToolbar({ getEditor, store }) {
   }
 
   // ---- Списки ----
-  const listNumbers = toolButton({ label: '1. Нумерованный', text: iconLabel('1.', 'Нумерованный'), className: 'tool-list', onClick: run((e) => chain(e).setListStyle('numbers').run()) });
-  const listDots = toolButton({ label: '• Точки', text: iconLabel('•', 'Точки'), className: 'tool-list', onClick: run((e) => chain(e).setListStyle('dots').run()) });
-  const listDash = toolButton({ label: '— Тире', text: iconLabel('—', 'Тире'), className: 'tool-list', onClick: run((e) => chain(e).setListStyle('dash').run()) });
+  const listNumbers = toolButton({ label: '1. Нумерованный', text: iconLabel('list-numbers', 'Нумерованный'), className: 'tool-list', onClick: run((e) => chain(e).setListStyle('numbers').run()) });
+  const listDots = toolButton({ label: '• Точки', text: iconLabel('list-dots', 'Точки'), className: 'tool-list', onClick: run((e) => chain(e).setListStyle('dots').run()) });
+  const listDash = toolButton({ label: '— Тире', text: iconLabel('list-dash', 'Тире'), className: 'tool-list', onClick: run((e) => chain(e).setListStyle('dash').run()) });
   listNumbers.title = '1. Нумерованный список (Tab — вложить, Shift+Tab — вынуть)';
   listDots.title = '• Список с точками (Tab — вложить, Shift+Tab — вынуть)';
   listDash.title = '— Список с тире (Tab — вложить, Shift+Tab — вынуть)';
@@ -334,7 +346,7 @@ export function createToolbar({ getEditor, store }) {
   // ---- + Блок ----
   const paragraph = (text) => ({ type: 'paragraph', content: text ? [{ type: 'text', text }] : undefined });
   const blockContent = document.createDocumentFragment();
-  blockContent.append(el('span', 'tool-icon', '+'), el('span', 'tool-text', 'Блок'));
+  blockContent.append(icon('plus'), el('span', 'tool-text', 'Блок'));
   const block = menuButton({
     label: '+ Блок',
     text: blockContent,
@@ -342,10 +354,11 @@ export function createToolbar({ getEditor, store }) {
     align: 'right',
     items: () => [
       { separator: 'Текст' },
-      { label: 'Заголовок', onSelect: run((e) => insertBlock(e, { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Заголовок' }] })) },
-      { label: 'Абзац', onSelect: run((e) => insertBlock(e, paragraph())) },
+      { label: 'Заголовок', icon: 'heading', onSelect: run((e) => insertBlock(e, { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Заголовок' }] })) },
+      { label: 'Абзац', icon: 'paragraph', onSelect: run((e) => insertBlock(e, paragraph())) },
       {
         label: 'Новый пункт',
+        icon: 'block',
         hint: 'заголовок + текст',
         onSelect: run((e) => insertBlock(e, {
           type: 'contentBlock',
@@ -362,12 +375,12 @@ export function createToolbar({ getEditor, store }) {
         onSelect: run((e) => insertCallout(e, variant)),
       })),
       { separator: 'Вставка' },
-      { label: 'Ссылка', hint: 'Ctrl+K', onSelect: run((e) => linkDialog(e)) },
-      { label: 'Картинка', onSelect: run((e) => imageDialog(e, store)) },
-      { label: 'Видео YouTube', onSelect: run((e) => youtubeDialog(e)) },
-      { label: 'Подсказка', hint: 'при наведении', onSelect: run((e) => tooltipDialog(e)) },
-      { label: 'Руководство', onSelect: run((e) => cardDialog(e, store)) },
-      { label: 'Разделитель', onSelect: run((e) => insertBlock(e, { type: 'horizontalRule' })) },
+      { label: 'Ссылка', icon: 'link', hint: 'Ctrl+K', onSelect: run((e) => linkDialog(e)) },
+      { label: 'Картинка', icon: 'image', onSelect: run((e) => imageDialog(e, store)) },
+      { label: 'Видео YouTube', icon: 'video', onSelect: run((e) => youtubeDialog(e)) },
+      { label: 'Подсказка', icon: 'info', hint: 'при наведении', onSelect: run((e) => tooltipDialog(e)) },
+      { label: 'Руководство', icon: 'person', onSelect: run((e) => cardDialog(e, store)) },
+      { label: 'Разделитель', icon: 'divider', onSelect: run((e) => insertBlock(e, { type: 'horizontalRule' })) },
     ],
   });
 
@@ -396,7 +409,7 @@ export function createToolbar({ getEditor, store }) {
     textColor.bar.style.backgroundColor = style.color || '';
     bgColor.bar.style.backgroundColor = style.backgroundColor || '';
     sizeLabel.textContent = style.fontSize ? `${parseInt(style.fontSize, 10)} px` : 'Размер';
-    alignIcon.textContent = ALIGNS.find((a) => editor.isActive({ textAlign: a.value }) && a.value !== 'left')?.icon ?? '⇤';
+    setIcon(alignIcon, ALIGNS.find((a) => editor.isActive({ textAlign: a.value }) && a.value !== 'left')?.icon ?? 'align-left');
     const dash = editor.isActive('bulletList', { class: 'dash-list' });
     pressed(listNumbers, editor.isActive('orderedList'));
     pressed(listDots, editor.isActive('bulletList') && !dash);

@@ -169,8 +169,41 @@ html.is-editing .content-area {
 }
 
 .tool-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 14px;
   font-weight: 600;
+}
+
+.tool-icon .ui-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.tool-icon-weight .ui-icon {
+  stroke-width: 2;
+}
+
+.tool-caret .ui-icon {
+  width: 10px;
+  height: 10px;
+  stroke-width: 2;
+}
+
+.editor-menu-icon {
+  color: var(--teal);
+  margin-right: 2px;
+}
+
+.image-menu-item .tool-icon,
+.card-controls .tool-icon,
+.leadership-add .tool-icon {
+  margin-right: 6px;
+}
+
+.card-controls .editor-btn.is-compact .tool-icon:only-child {
+  margin-right: 0;
 }
 
 .tool-icon-weight {
