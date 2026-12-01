@@ -1,5 +1,5 @@
 import { motionOn } from './motion.js';
-import { createPeel, finalPoint } from './peel.js';
+import { createPeel, finalPoint, flatPoint } from './peel.js';
 
 const TURN_MS = 780;
 
@@ -47,9 +47,10 @@ export function createPaperTurn(paper) {
   /**
    * @param {{sheet: HTMLElement, height: number}|null} snapshot
    * @param {number} direction 1 — вперёд, -1 — назад
-   * @param {{from?: number[]}} options from — откуда продолжить загиб (уголок уже тянули рукой)
+   * @param {{from?: number[], corner?: 'right'|'left'}} options from — откуда продолжить загиб (уголок уже
+   *   тянули рукой); corner — за какой угол уходит прежний лист (назад за левый — тоже уходит, а не возвращается)
    */
-  function turnPaper(snapshot, direction, { from } = {}) {
+  function turnPaper(snapshot, direction, { from, corner } = {}) {
     current?.cancel();
     paper.querySelectorAll('.paper-turn-sheet').forEach((sheet) => sheet.remove());
     if (!snapshot || !motionOn(doc)) return;
@@ -83,12 +84,13 @@ export function createPaperTurn(paper) {
     }
     current = animation;
 
-    if (direction > 0) {
+    const away = direction > 0 ? 'right' : corner;
+    if (away) {
       const page = sheetIn(sheet);
       if (page) {
         peel = createPeel(page);
         const { W, H } = peel.size();
-        stop = peel.animate(from ?? [W, H], finalPoint(W, H), TURN_MS, finish);
+        stop = peel.animate(from ?? flatPoint(W, H, away), finalPoint(W, H, away), TURN_MS, finish, away);
       }
     } else {
       // Назад: снимок прежнего листа лежит ниже, новый верхний лист разгибается поверх.

@@ -105,6 +105,11 @@
   cursor: grabbing;
 }
 
+.peel-grip.peel-grip-left {
+  right: auto;
+  left: 0;
+}
+
 .a4-page {
   position: relative;
   display: flex;
@@ -391,7 +396,8 @@
   z-index: 2;
 }
 
-.paper-pages.is-paged > .a4-page.is-next {
+.paper-pages.is-paged > .a4-page.is-next,
+.paper-pages.is-paged > .a4-page.is-under {
   z-index: 1;
   visibility: visible;
 }
