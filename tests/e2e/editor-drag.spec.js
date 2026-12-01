@@ -1,0 +1,63 @@
+import { test, expect } from '@playwright/test';
+import { mockSupabase, mockBackup } from './helpers.js';
+
+const SECTIONS = [{ id: 'page1', label: 'Начало' }];
+const block = (title, text) => `<div class="content-block"><h2 class="block-title">${title}</h2><div class="block-text"><p>${text}</p></div></div>`;
+const PAGE1 = block('1.1 — Первый', 'Текст один') + block('1.2 — Второй', 'Текст два') + block('1.3 — Третий', 'Текст три');
+const CHARTER = { content: { page1: PAGE1, __sections: JSON.stringify(SECTIONS) }, revision: 2, updatedAt: null };
+
+async function openEditor(page) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockBackup(page, null);
+  await mockSupabase(page, CHARTER);
+  await page.addInitScript(() => {
+    window.__portiaTest = { ...(window.__portiaTest || {}), ownerSession: { isOwner: true, email: 'owner@example.test' } };
+  });
+  await page.goto('./?edit=1');
+  await expect(page.locator('#right-page-content .ProseMirror')).toBeVisible();
+}
+
+test.describe('перетаскивание блоков', () => {
+  test('the handle sits in the left margin, not on the text', async ({ page }) => {
+    await openEditor(page);
+    const heading = page.locator('#right-page-content .ProseMirror h2').nth(1);
+    await heading.hover();
+    const handle = page.locator('.drag-handle');
+    await expect(handle).toBeVisible();
+    const h = await handle.boundingBox();
+    const text = await page.locator('#right-page-content .ProseMirror').boundingBox();
+    expect(h.x + h.width).toBeLessThanOrEqual(text.x - 6);
+    await expect(handle.locator('svg.ui-icon')).toHaveCount(1);
+  });
+
+  test('pointing at the handle outlines the block it will move', async ({ page }) => {
+    await openEditor(page);
+    await page.locator('#right-page-content .ProseMirror h2').nth(1).hover();
+    await page.locator('.drag-handle').hover();
+    await expect(page.locator('#right-page-content .is-drag-target')).toHaveCount(1);
+    await expect(page.locator('#right-page-content .is-drag-target')).toContainText('1.2 — Второй');
+    await page.mouse.move(5, 5);
+    await expect(page.locator('#right-page-content .is-drag-target')).toHaveCount(0);
+  });
+
+  test('the drop line is a teal thread with knots, and the block moves', async ({ page }) => {
+    await openEditor(page);
+    await page.locator('#right-page-content .ProseMirror h2').nth(0).hover();
+    const handle = await page.locator('.drag-handle').boundingBox();
+    const target = await page.locator('#right-page-content .ProseMirror .content-block').nth(2).boundingBox();
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(target.x + 40, target.y + target.height - 4, { steps: 12 });
+    const cursor = page.locator('.charter-dropcursor');
+    await expect(cursor).toHaveCount(1);
+    const look = await cursor.evaluate((el) => ({
+      bg: getComputedStyle(el).backgroundColor,
+      knot: getComputedStyle(el, '::before').content,
+    }));
+    expect(look.bg).toBe('rgb(0, 188, 166)');
+    expect(look.knot).not.toBe('none');
+    await page.mouse.up();
+    const html = await page.evaluate(() => window.__portiaTest.editorSession.getPages().page1);
+    expect(html.indexOf('1.1 — Первый')).toBeGreaterThan(html.indexOf('1.3 — Третий'));
+  });
+});

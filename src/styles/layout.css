@@ -20,28 +20,41 @@ body {
 body {
   min-height: 100vh;
   background-color: var(--bg);
+  /* Крупная клетка 64 px и тонкая вспомогательная сетка 16 px внутри неё. */
   background-image:
     radial-gradient(ellipse 70% 55% at 78% -8%, rgba(0, 188, 166, 0.07), transparent 70%),
-    linear-gradient(rgba(0, 188, 166, 0.028) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 188, 166, 0.022) 1px, transparent 1px);
-  background-size: auto, 32px 32px, 32px 32px;
+    linear-gradient(rgba(0, 188, 166, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 188, 166, 0.045) 1px, transparent 1px),
+    linear-gradient(rgba(0, 188, 166, 0.016) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 188, 166, 0.014) 1px, transparent 1px);
+  background-size: auto, 64px 64px, 64px 64px, 16px 16px, 16px 16px;
   color: var(--text);
   font-family: var(--font-text);
   -webkit-font-smoothing: antialiased;
 }
 
-/* Один большой неровный фрагмент паутины в углу. */
+/* Круговая паутина за листом: заходит за правый верхний край, видимая часть — около половины экрана. */
 body::before {
   content: '';
   position: fixed;
   z-index: 0;
-  top: -105px;
-  right: -245px;
-  width: 1040px;
-  height: 760px;
-  background: url('/assets/web-background.svg') center / contain no-repeat;
-  opacity: 0.22;
+  top: -22vw;
+  right: -22vw;
+  width: 72vw;
+  height: 72vw;
+  background: url('/assets/web-orb.svg') center / contain no-repeat;
+  opacity: 0.2;
   pointer-events: none;
+}
+
+@media (max-width: 900px) {
+  body::before {
+    top: -260px;
+    right: -420px;
+    width: 900px;
+    height: 900px;
+    opacity: 0.14;
+  }
 }
 
 :focus-visible {
@@ -265,6 +278,21 @@ body::before {
   fill: var(--teal);
 }
 
+/* Вспышка в точке щипка: кольцо расходится и гаснет. */
+.string-nav .string-flash {
+  fill: none;
+  stroke: var(--teal);
+  stroke-width: 1.4;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: string-flash 0.55s ease-out forwards;
+}
+
+@keyframes string-flash {
+  from { transform: scale(0.4); opacity: 0.95; }
+  to { transform: scale(2.6); opacity: 0; }
+}
+
 /* ============ МОБИЛЬНАЯ ШАПКА ============ */
 
 .mobile-bar {
@@ -356,7 +384,8 @@ body::before {
   flex: 1;
   min-width: 0;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
   padding: 56px 48px 88px;
   overflow-x: clip;
 }

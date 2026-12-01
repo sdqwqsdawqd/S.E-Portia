@@ -169,8 +169,41 @@ html.is-editing .content-area {
 }
 
 .tool-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 14px;
   font-weight: 600;
+}
+
+.tool-icon .ui-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.tool-icon-weight .ui-icon {
+  stroke-width: 2;
+}
+
+.tool-caret .ui-icon {
+  width: 10px;
+  height: 10px;
+  stroke-width: 2;
+}
+
+.editor-menu-icon {
+  color: var(--teal);
+  margin-right: 2px;
+}
+
+.image-menu-item .tool-icon,
+.card-controls .tool-icon,
+.leadership-add .tool-icon {
+  margin-right: 6px;
+}
+
+.card-controls .editor-btn.is-compact .tool-icon:only-child {
+  margin-right: 0;
 }
 
 .tool-icon-weight {
@@ -644,27 +677,78 @@ html.is-editing:not(.is-preview) .charter-editor div[data-youtube-video] iframe 
   content: none;
 }
 
-/* Ручка перетаскивания блоков: слева от пункта. */
+/* Ручка перетаскивания блоков: капсула «⋮⋮» на левом поле листа, не на тексте. */
 .drag-handle {
-  width: 16px;
-  height: 26px;
-  margin-right: 8px;
-  border-radius: 2px;
-  background-image: radial-gradient(circle, var(--teal-dim) 1.4px, transparent 1.6px);
-  background-size: 7px 7px;
-  background-position: center;
-  opacity: 0.55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 28px;
+  border: 1px solid rgba(18, 137, 122, 0.35);
+  border-radius: 999px;
+  background: rgba(242, 239, 228, 0.95);
+  color: var(--teal-dim);
+  opacity: 0.7;
   cursor: grab;
-  transition: opacity 0.15s ease, background-color 0.15s ease;
+  transform: translateX(-22px);
+  transition: opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.drag-handle .ui-icon {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.4;
 }
 
 .drag-handle:hover {
   opacity: 1;
-  background-color: rgba(18, 137, 122, 0.12);
+  border-color: var(--teal-dim);
+  background: #e3f1ec;
 }
 
 .drag-handle[data-dragging='true'] {
   cursor: grabbing;
+}
+
+/* Блок, который переставит ручка. */
+.charter-editor .is-drag-target {
+  border-radius: 4px;
+  outline: 1.5px dashed rgba(18, 137, 122, 0.6);
+  outline-offset: 6px;
+  background: rgba(0, 188, 166, 0.05);
+}
+
+/* Перетаскиваемый блок на старом месте — бледный. */
+body:has(.drag-handle[data-dragging='true']) .charter-editor .ProseMirror-selectednode {
+  opacity: 0.4;
+}
+
+/* Куда упадёт блок: бирюзовая нить с узелками на концах. */
+.charter-dropcursor {
+  background-color: var(--teal);
+  border-radius: 2px;
+  box-shadow: 0 0 0 3px rgba(0, 188, 166, 0.18);
+}
+
+.charter-dropcursor::before,
+.charter-dropcursor::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: var(--teal);
+  box-shadow: 0 0 0 2px #f2efe4;
+}
+
+.charter-dropcursor::before {
+  left: -5px;
+}
+
+.charter-dropcursor::after {
+  right: -5px;
 }
 
 /* ============ ПРЕДПРОСМОТР ============ */
@@ -836,12 +920,55 @@ html.is-history .editor-toolbar {
 
 .sections-row {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
+  grid-template-columns: 18px 24px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-  padding: 6px;
+  padding: 4px 6px;
   border: 1px solid var(--line);
+  border-radius: 6px;
   background: var(--panel-raised);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sections-grip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.sections-grip:hover {
+  color: var(--teal);
+}
+
+.sections-grip .ui-icon {
+  stroke-width: 2.4;
+}
+
+/* Перетаскиваемая строка приподнята, остальные приглушены. */
+.sections-list.is-sorting .sections-row {
+  opacity: 0.7;
+}
+
+.sections-list.is-sorting .sections-row.is-dragging {
+  opacity: 1;
+  border-color: var(--teal);
+  box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.9), 0 0 0 1px var(--teal-glow);
+  cursor: grabbing;
+}
+
+.sections-list.is-sorting .sections-row.is-dragging .sections-grip {
+  cursor: grabbing;
+  color: var(--teal);
+}
+
+.sections-tools .editor-btn.is-icon {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
 }
 
 .sections-row.is-current {
@@ -1058,7 +1185,7 @@ html.is-history .editor-toolbar {
   }
 
   .sections-row {
-    grid-template-columns: 22px minmax(0, 1fr);
+    grid-template-columns: 18px 22px minmax(0, 1fr);
   }
 
   .sections-tools {
@@ -1067,7 +1194,6 @@ html.is-history .editor-toolbar {
 
   .sections-tools .sections-delete {
     margin-left: auto;
-    padding: 0 14px;
   }
 
   .sections-row {
@@ -1214,4 +1340,44 @@ html.is-preview .leadership-add-bar {
   .card-controls {
     opacity: 1;
   }
+}
+
+/* Картинка с компьютера: рамка-паутина поверх листа, пока файл над ним. */
+.image-drop-zone {
+  position: absolute;
+  inset: 14px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border: 2px dashed var(--teal-dim);
+  border-radius: 10px;
+  background:
+    url('/assets/web-corner.svg') top right / 200px no-repeat,
+    url('/assets/web-corner.svg') bottom left / 200px no-repeat,
+    rgba(232, 244, 239, 0.88);
+  color: var(--teal-ink);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+.image-drop-zone .ui-icon {
+  width: 40px;
+  height: 40px;
+  stroke-width: 1.2;
+}
+
+.image-drop-zone.is-busy .ui-icon {
+  animation: editor-pulse 0.8s ease-in-out infinite alternate;
+}
+
+.image-drop-zone .image-drop-text {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(242, 239, 228, 0.9);
 }

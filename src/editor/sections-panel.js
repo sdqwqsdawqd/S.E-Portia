@@ -2,6 +2,7 @@
 // в устав попадают обычным «Сохранить».
 import { showUndoToast } from './undo-toast.js';
 import { confirmDialog, openDialog } from './dialogs.js';
+import { icon } from './icons.js';
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -10,8 +11,9 @@ function el(tag, className, text) {
   return node;
 }
 
-function iconButton(text, label, className = '') {
-  const button = el('button', `editor-btn is-compact ${className}`.trim(), text);
+function iconButton(iconName, label, className = '') {
+  const button = el('button', `editor-btn is-compact is-icon ${className}`.trim());
+  button.appendChild(icon(iconName));
   button.type = 'button';
   button.setAttribute('aria-label', label);
   button.title = label;
@@ -67,6 +69,44 @@ export function openSectionsPanel(session) {
     render({ id: ok ? null : section.id, action: 'delete' });
   }
 
+  /** Перетаскивание строки за ручку: строка едет за мышью, соседи раздвигаются; порядок — по отпусканию. */
+  function startDrag(event, row) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    // Слушаем документ: перестановка строки в DOM снимает захват указателя с ручки.
+    const target = document;
+    row.classList.add('is-dragging');
+    list.classList.add('is-sorting');
+    const onMove = (e) => {
+      const rows = Array.from(list.children).filter((r) => r !== row);
+      const after = rows.find((r) => {
+        const box = r.getBoundingClientRect();
+        return e.clientY < box.top + box.height / 2;
+      });
+      if (after) {
+        if (row.nextElementSibling !== after) list.insertBefore(row, after);
+      } else if (list.lastElementChild !== row) {
+        list.appendChild(row);
+      }
+    };
+    const onUp = (e) => {
+      if (e?.type === 'pointerup') onMove(e);
+      target.removeEventListener('pointermove', onMove);
+      target.removeEventListener('pointerup', onUp);
+      target.removeEventListener('pointercancel', onUp);
+      row.classList.remove('is-dragging');
+      list.classList.remove('is-sorting');
+      const order = Array.from(list.children).map((r) => r.dataset.id);
+      const sections = session.getSections();
+      const moved = order.map((id) => sections.find((s) => s.id === id)).filter(Boolean);
+      if (moved.length === sections.length && moved.some((s, i) => s.id !== sections[i].id)) session.setSections(moved);
+      render({ id: row.dataset.id, action: 'grip' });
+    };
+    target.addEventListener('pointermove', onMove);
+    target.addEventListener('pointerup', onUp);
+    target.addEventListener('pointercancel', onUp);
+  }
+
   function add() {
     const id = session.addSection();
     render({ id, action: 'input' });
@@ -85,6 +125,11 @@ export function openSectionsPanel(session) {
       const row = el('li', 'sections-row');
       row.dataset.id = section.id;
       if (section.id === current) row.classList.add('is-current');
+      const grip = el('span', 'sections-grip');
+      grip.appendChild(icon('grip'));
+      grip.title = 'Перетащите, чтобы переставить раздел';
+      grip.setAttribute('aria-hidden', 'true');
+      grip.addEventListener('pointerdown', (event) => startDrag(event, row));
       const num = el('span', 'sections-num', section.num);
       num.setAttribute('aria-hidden', 'true');
       const input = el('input', 'editor-input sections-name');
@@ -96,16 +141,15 @@ export function openSectionsPanel(session) {
       input.setAttribute('aria-label', `Название раздела ${section.num}`);
       input.addEventListener('change', () => rename(section.id, input));
 
-      const up = iconButton('↑', `Выше — ${section.label}`);
+      const up = iconButton('up', `Выше — ${section.label}`);
       up.dataset.action = 'up';
       up.disabled = index === 0;
       up.addEventListener('click', () => move(section.id, -1));
-      const down = iconButton('↓', `Ниже — ${section.label}`);
+      const down = iconButton('down', `Ниже — ${section.label}`);
       down.dataset.action = 'down';
       down.disabled = index === sections.length - 1;
       down.addEventListener('click', () => move(section.id, 1));
-      const del = el('button', 'editor-btn is-compact is-danger sections-delete', 'Удалить');
-      del.type = 'button';
+      const del = iconButton('trash', `Удалить раздел «${section.label}»`, 'is-danger sections-delete');
       del.dataset.action = 'delete';
       del.setAttribute('aria-label', `Удалить раздел «${section.label}»`);
       del.disabled = sections.length <= 1;
@@ -114,7 +158,7 @@ export function openSectionsPanel(session) {
 
       const tools = el('div', 'sections-tools');
       tools.append(up, down, del);
-      row.append(num, input, tools);
+      row.append(grip, num, input, tools);
       list.appendChild(row);
     });
 
@@ -133,10 +177,11 @@ export function openSectionsPanel(session) {
     cancelLabel: null,
     render: (form) => {
       const hint = el('p', 'editor-dialog-text sections-hint',
-        'Изменения сразу видны в меню, а в устав попадут после «Сохранить». Удалённый раздел остаётся в истории версий.');
+        'Перетащите раздел за ручку слева или стрелками. В устав изменения попадут после «Сохранить».');
       list = el('ol', 'sections-list');
       list.setAttribute('aria-label', 'Разделы устава');
-      const addButton = el('button', 'editor-btn sections-add', '+ Добавить раздел');
+      const addButton = el('button', 'editor-btn sections-add');
+      addButton.append(icon('plus'), document.createTextNode('Добавить раздел'));
       addButton.type = 'button';
       addButton.addEventListener('click', add);
       form.append(hint, list, addButton);

@@ -1,4 +1,5 @@
 // Меню «Заменить ▾» по клику на картинку: заменить файлом или ссылкой, ширина, выравнивание, удалить.
+import { icon } from './icons.js';
 import { imageDialog } from './dialogs.js';
 import { updateNodeAt } from './insert.js';
 import { uploadImageFile } from './media.js';
@@ -48,12 +49,13 @@ export function openImageMenu(editor, pos, anchor, { store }) {
     label.textContent = title;
     menu.appendChild(label);
   };
-  const item = (label, onSelect, className = '') => {
+  const item = (label, onSelect, className = '', iconName = null) => {
     const button = doc.createElement('button');
     button.type = 'button';
     button.className = `image-menu-item ${className}`.trim();
     button.setAttribute('role', 'menuitem');
-    button.textContent = label;
+    if (iconName) button.append(icon(iconName, '', doc));
+    button.append(doc.createTextNode(label));
     button.addEventListener('click', () => {
       close();
       onSelect();
@@ -79,15 +81,15 @@ export function openImageMenu(editor, pos, anchor, { store }) {
       }
     });
     input.click();
-  });
+  }, '', 'upload');
   item('Заменить ссылкой', () => {
     const current = node();
     if (current) imageDialog(editor, store, { node: current, pos });
-  });
+  }, '', 'link');
   group('Ширина');
-  for (const width of WIDTHS) item(`Ширина: ${width.split('-').pop()} %`, () => setClass(WIDTHS, width));
+  for (const width of WIDTHS) item(`Ширина: ${width.split('-').pop()} %`, () => setClass(WIDTHS, width), '', 'width');
   group('Выравнивание');
-  for (const align of ALIGNS) item(align.label, () => setClass(ALIGNS.map((a) => a.value), align.value));
+  for (const align of ALIGNS) item(align.label, () => setClass(ALIGNS.map((a) => a.value), align.value), '', { 'media-align-left': 'align-left', 'media-align-center': 'align-center', 'media-align-right': 'align-right' }[align.value]);
   item('Удалить', () => {
     const removed = node();
     editor.chain().focus().setNodeSelection(pos).deleteSelection().run();
@@ -96,7 +98,7 @@ export function openImageMenu(editor, pos, anchor, { store }) {
       text: 'Удалено: картинка',
       onUndo: () => removed && editor.chain().focus().insertContentAt(Math.min(pos, editor.state.doc.content.size), removed.toJSON()).run(),
     });
-  }, 'is-danger');
+  }, 'is-danger', 'trash');
 
   doc.body.appendChild(menu);
   // Под картинкой, а если там нет места — над ней; всегда в пределах окна.

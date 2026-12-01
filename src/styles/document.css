@@ -29,24 +29,13 @@
   box-shadow: 0 30px 60px -26px rgba(0, 0, 0, 0.78), 0 2px 0 rgba(255, 255, 255, 0.4) inset;
 }
 
-/* Красное поле, как на бумаге для записей. */
-.a4-page::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 60px;
-  border-left: 1px solid rgba(213, 84, 73, 0.35);
-  pointer-events: none;
-}
-
 .a4-web {
   position: absolute;
   top: 0;
   right: 0;
-  width: 220px;
-  height: 220px;
-  opacity: 0.16;
+  width: 280px;
+  height: 280px;
+  opacity: 0.2;
   pointer-events: none;
   user-select: none;
 }
@@ -243,4 +232,86 @@
   display: flex;
   flex-direction: column;
   gap: 28px;
+}
+
+/* ============ ЛИСТАНИЕ ============ */
+
+/* Видна одна страница; остальные на месте (тот же размер), но скрыты. */
+.paper-pages.is-paged > .a4-page:not(.is-current) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+}
+
+.pager[hidden] {
+  display: none;
+}
+
+/* Панель липнет к низу экрана, пока страница длиннее окна. */
+.pager {
+  position: sticky;
+  bottom: 14px;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(8, 16, 15, 0.9);
+  box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.9);
+  font-family: var(--font-mono);
+}
+
+.pager-label {
+  min-width: 118px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.pager-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: rgba(12, 23, 21, 0.85);
+  color: var(--teal);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.pager-btn:hover:not(:disabled) {
+  border-color: var(--teal);
+  background: rgba(0, 188, 166, 0.12);
+}
+
+.pager-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.pager-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.ui-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }

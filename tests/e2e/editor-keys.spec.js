@@ -70,16 +70,16 @@ test.describe('редактор: клавиши и счётчик', () => {
     await openEditor(page);
     await expect(status(page)).toHaveText('Сохранено');
     await typeInto(page, 'Первый пункт', ' 1');
-    await expect(status(page)).toHaveText('● Не сохранено: 1');
+    await expect(status(page)).toHaveText('Не сохранено: 1');
     await page.locator('.nav-list .nav-item').nth(1).click();
     await typeInto(page, 'Второй пункт', ' 2');
-    await expect(status(page)).toHaveText('● Не сохранено: 2');
+    await expect(status(page)).toHaveText('Не сохранено: 2');
     await page.getByRole('button', { name: 'Разделы' }).click();
     const panel = page.getByRole('dialog', { name: 'Разделы' });
     await panel.getByRole('textbox').nth(0).fill('Начало книги');
     await panel.getByRole('textbox').nth(0).press('Tab');
     await panel.getByRole('button', { name: 'Готово' }).click();
-    await expect(status(page)).toHaveText('● Не сохранено: 3');
+    await expect(status(page)).toHaveText('Не сохранено: 3');
   });
 
   test('deleting a section shows «Удалено · Вернуть» and Вернуть puts it back in place', async ({ page }) => {
@@ -113,7 +113,7 @@ test.describe('редактор: клавиши и счётчик', () => {
     await expect(page.locator('.nav-list .nav-label')).toHaveText(['Начало', 'Правила']);
     const html = await page.evaluate(() => window.__portiaTest.editorSession.getPages().page2);
     expect(html).toBe(PAGE2);
-    await expect(status(page)).toHaveText('● Не сохранено: 1');
+    await expect(status(page)).toHaveText('Не сохранено: 1');
   });
 
   test('the undo toast disappears by itself', async ({ page }) => {

@@ -20,7 +20,7 @@ export function createPage(doc, { section, revision, index, total, editing = fal
   page.setAttribute('aria-label', editing ? `Раздел ${section.num}` : `Страница ${index + 1} из ${total}`);
 
   const web = el(doc, 'img', 'a4-web');
-  web.src = `${import.meta.env.BASE_URL}assets/page-web.svg`;
+  web.src = `${import.meta.env.BASE_URL}assets/web-corner.svg`;
   web.alt = '';
   web.setAttribute('aria-hidden', 'true');
 

@@ -55,7 +55,7 @@ test.describe('сохранение устава', () => {
   test('save sends all pages and __sections with expected revision', async ({ page }) => {
     const calls = await openEditor(page);
     await typeAt(page, 'Обычный текст', ' сохранено');
-    await expect(status(page)).toHaveText(/● Не сохранено: \d+/);
+    await expect(status(page)).toHaveText(/Не сохранено: \d+/);
     await page.getByRole('button', { name: 'Сохранить' }).click();
     await expect(status(page)).toHaveText('Сохранено');
 
@@ -174,7 +174,7 @@ test.describe('сохранение устава', () => {
     await expect(offer).toContainText('версия 8');
     await offer.getByRole('button', { name: 'Восстановить' }).click();
     await expect(sheet(page)).toContainText('правки черновик');
-    await expect(status(page)).toHaveText(/● Не сохранено: \d+/);
+    await expect(status(page)).toHaveText(/Не сохранено: \d+/);
 
     // «Удалить черновик» (с подтверждением) — больше не предлагается.
     await page.reload();
@@ -282,7 +282,7 @@ test.describe('сохранение устава', () => {
     await panel.getByRole('button', { name: 'Готово' }).click();
     await expect(panel).toHaveCount(0);
 
-    await expect(status(page)).toHaveText(/● Не сохранено: \d+/);
+    await expect(status(page)).toHaveText(/Не сохранено: \d+/);
     await page.getByRole('button', { name: 'Сохранить' }).click();
     await expect(status(page)).toHaveText('Сохранено');
     const content = calls[0].p_content;
@@ -331,7 +331,7 @@ test.describe('сохранение устава', () => {
     await page.locator('.editor-history-banner').getByRole('button', { name: 'Вернуть эту версию' }).click();
     await expect(page.locator('.editor-history-banner')).toHaveCount(0);
     await expect(sheet(page)).toContainText('Старая редакция');
-    await expect(status(page)).toHaveText(/● Не сохранено: \d+/);
+    await expect(status(page)).toHaveText(/Не сохранено: \d+/);
     expect(calls).toHaveLength(0);
 
     await page.getByRole('button', { name: 'Сохранить' }).click();

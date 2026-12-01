@@ -1,16 +1,18 @@
 // Управление руководством в редакторе: «+ Добавить в руководство» у сетки, «↑ ↓ Изменить Удалить» у карточки.
 // Это только вид редактора (NodeView): сохраняемый HTML (renderHTML) не меняется.
+import { icon } from './icons.js';
 import { renderCardElement } from './schema/leadership.js';
 import { cardDialog } from './dialogs.js';
 import { showUndoToast } from './undo-toast.js';
 
-function button(doc, label, text, onClick, className = '') {
+function button(doc, label, text, onClick, className = '', iconName = null) {
   const b = doc.createElement('button');
   b.type = 'button';
   b.className = `editor-btn is-compact ${className}`.trim();
   b.setAttribute('aria-label', label);
   b.title = label;
-  b.textContent = text;
+  if (iconName) b.append(icon(iconName, '', doc));
+  if (text) b.append(doc.createTextNode(text));
   b.addEventListener('mousedown', (event) => event.preventDefault());
   b.addEventListener('click', (event) => {
     event.preventDefault();
@@ -52,13 +54,13 @@ export function withLeadershipControls(extensions, { getEditor, store }) {
             dom.className = 'leadership-edit';
             const content = doc.createElement('div');
             content.className = 'leadership-grid';
-            const add = button(doc, '+ Добавить в руководство', '+ Добавить в руководство', () => {
+            const add = button(doc, '+ Добавить в руководство', 'Добавить в руководство', () => {
               const editor = getEditor();
               const pos = getPos();
               if (!editor?.isEditable || typeof pos !== 'number') return;
               const grid = editor.state.doc.nodeAt(pos);
               cardDialog(editor, store, null, { insertAt: pos + grid.nodeSize - 1 });
-            }, 'leadership-add');
+            }, 'leadership-add', 'plus');
             const bar = doc.createElement('div');
             bar.className = 'leadership-add-bar';
             bar.contentEditable = 'false';
@@ -87,14 +89,14 @@ export function withLeadershipControls(extensions, { getEditor, store }) {
             const at = () => (typeof getPos() === 'number' ? getPos() : null);
             const editor = () => getEditor();
             controls.append(
-              button(doc, 'Выше', '↑', () => { const p = at(); if (p !== null && editor()?.isEditable) moveCard(editor(), p, -1); }),
-              button(doc, 'Ниже', '↓', () => { const p = at(); if (p !== null && editor()?.isEditable) moveCard(editor(), p, 1); }),
+              button(doc, 'Выше', '', () => { const p = at(); if (p !== null && editor()?.isEditable) moveCard(editor(), p, -1); }, '', 'up'),
+              button(doc, 'Ниже', '', () => { const p = at(); if (p !== null && editor()?.isEditable) moveCard(editor(), p, 1); }, '', 'down'),
               button(doc, 'Изменить', 'Изменить', () => {
                 const p = at();
                 const ed = editor();
                 if (p === null || !ed?.isEditable) return;
                 cardDialog(ed, store, { node: ed.state.doc.nodeAt(p), pos: p });
-              }),
+              }, '', 'edit'),
               button(doc, 'Удалить', 'Удалить', () => {
                 const p = at();
                 const ed = editor();
@@ -107,7 +109,7 @@ export function withLeadershipControls(extensions, { getEditor, store }) {
                   // Возвращаем ту же карточку на её место (а не «отмену», которая могла бы откатить и другие правки).
                   onUndo: () => ed.chain().focus().insertContentAt(Math.min(p, ed.state.doc.content.size), card.toJSON()).run(),
                 });
-              }, 'is-danger'),
+              }, 'is-danger', 'trash'),
             );
             dom.appendChild(controls);
             return {
