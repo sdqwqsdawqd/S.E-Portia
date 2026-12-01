@@ -113,4 +113,33 @@ test.describe('документ на планшете', () => {
     const boardBottom = await page.locator('#paperStack').evaluate((el) => el.getBoundingClientRect().bottom);
     expect(pagerTop).toBeGreaterThanOrEqual(boardBottom - 1);
   });
+
+  test('the next page already lies under the current one, so pulling the corner shows it, not a blank sheet', async ({ page }) => {
+    await open(page);
+    const nextSheet = page.locator('#right-page-content > article.a4-page.is-next');
+    await expect(nextSheet).toHaveCount(1);
+    const look = await nextSheet.evaluate((el) => {
+      const cur = document.querySelector('#right-page-content > article.a4-page.is-current');
+      return {
+        visible: getComputedStyle(el).visibility,
+        below: Number(getComputedStyle(el).zIndex) < Number(getComputedStyle(cur).zIndex),
+        foot: el.querySelector('.a4-foot').textContent,
+      };
+    });
+    expect(look.visible).toBe('visible');
+    expect(look.below).toBe(true);
+    expect(look.foot).toContain('СТР. 2');
+  });
+
+  test('flipping does not scroll the screen', async ({ page }) => {
+    await open(page);
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(300);
+    const before = await page.evaluate(() => window.scrollY);
+    expect(before).toBeGreaterThan(50);
+    await page.locator('#right-page-content .peel-grip').click();
+    await expect(label(page)).toHaveText(/^Стр\. 2 из/);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  });
 });

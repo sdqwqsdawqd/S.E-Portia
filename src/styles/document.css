@@ -378,12 +378,21 @@
 
 /* ============ ЛИСТАНИЕ ============ */
 
-/* Видна одна страница; остальные на месте (тот же размер), но скрыты. */
+/* Видна одна страница; остальные на месте (тот же размер), но скрыты. Следующая лежит прямо под текущей. */
 .paper-pages.is-paged > .a4-page:not(.is-current) {
   position: absolute;
   top: 0;
   left: 0;
   visibility: hidden;
+}
+
+.paper-pages.is-paged > .a4-page.is-current {
+  z-index: 2;
+}
+
+.paper-pages.is-paged > .a4-page.is-next {
+  z-index: 1;
+  visibility: visible;
 }
 
 .pager[hidden] {
