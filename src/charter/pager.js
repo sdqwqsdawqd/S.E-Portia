@@ -62,7 +62,11 @@ export function createPager(paper, { turn, onChange }) {
 
   function apply() {
     const list = pages();
-    list.forEach((page, i) => page.classList.toggle('is-current', i === index));
+    list.forEach((page, i) => {
+      page.classList.toggle('is-current', i === index);
+      // Следующая страница уже лежит под текущей: под загибом видно её, а не пустой лист.
+      page.classList.toggle('is-next', i === index + 1);
+    });
     bar.hidden = list.length <= 1;
     label.textContent = `Стр. ${index + 1} из ${list.length}`;
     prev.disabled = index <= 0;
@@ -164,6 +168,7 @@ export function createPager(paper, { turn, onChange }) {
 
   function detach() {
     clearRest();
+    pages().forEach((page) => page.classList.remove('is-current', 'is-next'));
     box?.classList.remove('is-paged', 'has-more');
     box = null;
     index = 0;
@@ -179,11 +184,8 @@ export function createPager(paper, { turn, onChange }) {
     const start = direction > 0 ? (from ?? rest?.point) : undefined;
     index = target;
     apply();
+    // Экран не прокручивается: читатель остаётся там, где перелистнул.
     turn.turnPaper(snapshot, direction, { from: start });
-    // Если верх листа ушёл вверх (или под липкую шапку на телефоне), новая страница начинается с её верха.
-    const top = paper.getBoundingClientRect().top;
-    const offset = parseFloat(win.getComputedStyle(doc.documentElement).scrollPaddingTop) || 0;
-    if (top < offset) win.scrollTo({ top: Math.max(win.scrollY + top - offset - 12, 0) });
   }
 
   const abort = new AbortController();

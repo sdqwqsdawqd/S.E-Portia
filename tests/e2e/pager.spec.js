@@ -30,9 +30,9 @@ test.describe('листание страниц', () => {
     await expect(current(page)).toHaveCount(1);
     await expect(label(page)).toHaveText(`Стр. 1 из ${total}`);
     await expect(prev(page)).toBeDisabled();
-    // Видна только текущая страница.
-    const visible = await page.locator('#right-page-content > article.a4-page').evaluateAll((els) => els.filter((e) => getComputedStyle(e).visibility === 'visible').length);
-    expect(visible).toBe(1);
+    // Видна текущая страница; под ней — только следующая (на том же месте, ниже по слоям).
+    const visible = await page.locator('#right-page-content > article.a4-page').evaluateAll((els) => els.filter((e) => getComputedStyle(e).visibility === 'visible').map((e) => (e.classList.contains('is-current') ? 'current' : e.classList.contains('is-next') ? 'next' : 'other')));
+    expect(visible).toEqual(['current', 'next']);
 
     await next(page).click();
     await expect(label(page)).toHaveText(`Стр. 2 из ${total}`);
