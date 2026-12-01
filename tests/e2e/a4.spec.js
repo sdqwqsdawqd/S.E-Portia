@@ -86,19 +86,25 @@ test.describe('страницы A4', () => {
     }
   });
 
-  test('on a 375px phone the sheet is as wide as the screen, text is full size, nothing scrolls sideways, tooltips stay visible', async ({ page }) => {
+  test('on a 375px phone each section is one long sheet as wide as the screen, slightly smaller text, no pages, nothing scrolls sideways, tooltips stay visible', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await open(page);
     const zoom = await page.evaluate(() => Number(getComputedStyle(document.getElementById('paperStack')).getPropertyValue('--sheet-zoom')));
     expect(zoom).toBe(1);
+    const all = toCharter(fixture);
+    const longest = all.sections.reduce((a, s) => (all.pages[s.id].length > all.pages[a.id].length ? s : a));
+    await page.locator('#mobileTabs .mobile-pill').nth(all.sections.indexOf(longest)).click();
+    await expect(page.locator('#right-page-content .a4-docno').first()).toHaveText(`ДОК. № ${longest.num}`);
+    await expect(page.locator('#right-page-content > article.a4-page')).toHaveCount(1);
+    await expect(page.locator('.pager')).toBeHidden();
+    await expect(page.locator('#right-page-content .peel-layer')).toHaveCount(0);
     const sheet = await page.locator('#right-page-content > article.a4-page').first().evaluate((el) => ({ w: el.offsetWidth, h: el.offsetHeight }));
     expect(sheet.w).toBeGreaterThan(300);
     expect(sheet.w).toBeLessThanOrEqual(375 - 32);
-    // Пропорции настоящего листа A4.
-    expect(sheet.h / sheet.w).toBeGreaterThan(1.38);
-    expect(sheet.h / sheet.w).toBeLessThan(1.45);
+    expect(sheet.h / sheet.w).toBeGreaterThan(1.42);
     const size = await page.locator('#right-page-content .a4-body .block-text').first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-    expect(size).toBeGreaterThanOrEqual(14);
+    expect(size).toBeGreaterThanOrEqual(13);
+    expect(size).toBeLessThan(14.5);
     // Ничего не вылезает за низ листа.
     const overflow = await page.evaluate(() => [...document.querySelectorAll('#right-page-content > article.a4-page')]
       .filter((p) => !p.classList.contains('is-tall') && !p.querySelector('.a4-flow[data-oversize]'))
@@ -211,12 +217,12 @@ test.describe('страницы A4', () => {
     expect(await page.evaluate(() => window.__portiaTest.underMeasureImagesOnce)).toBe(false);
   });
 
-  test('turning the phone into a wide screen lays the pages out again at A4 size', async ({ page }) => {
+  test('widening the screen from a phone splits the long sheet into A4 pages again', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await open(page);
-    const phonePages = await page.locator('#right-page-content > article.a4-page').count();
+    await expect(page.locator('#right-page-content > article.a4-page')).toHaveCount(1);
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect.poll(() => page.locator('#right-page-content > article.a4-page').first().evaluate((el) => el.offsetWidth)).toBe(794);
-    expect(await page.locator('#right-page-content > article.a4-page').count()).toBeLessThanOrEqual(phonePages);
+    await expect.poll(() => page.locator('#right-page-content > article.a4-page').first().evaluate((el) => el.offsetHeight)).toBe(1123);
   });
 });

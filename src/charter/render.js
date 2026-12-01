@@ -183,8 +183,19 @@ export function mountCharter(root, charter) {
     return isLogSection(section) ? `${html ?? ''}${lastChangeHtml(state.revision, state.updatedAt)}` : html;
   }
 
+  // На телефоне страниц нет: раздел — один длинный лист шириной с экран.
+  const isPhone = () => !win.matchMedia('(min-width: 901px)').matches;
+  function pagesFor(section, html) {
+    if (!isPhone()) return paginate(section, html).pages;
+    const flow = doc.createElement('div');
+    flow.className = 'a4-flow';
+    flow.innerHTML = sanitizeCharterHtml(html ?? '');
+    flow.setAttribute('data-tall', '');
+    return [flow];
+  }
+
   function layout(section, startPage = 0) {
-    const { pages } = paginate(section, withChangelog(section, state.pages[section.id]));
+    const pages = pagesFor(section, withChangelog(section, state.pages[section.id]));
     renderPages(content, { pages, section, revision: state.revision });
     pager.attach(content, startPage);
     laidWidth = content.querySelector(':scope > article.a4-page')?.offsetWidth ?? 0;
@@ -314,7 +325,7 @@ export function mountCharter(root, charter) {
     /** Где в длинном листе редактора начнутся страницы 2, 3, … для данного HTML. */
     measureBreaks(html) {
       const section = state.sections.find((s) => s.id === currentId);
-      return section ? paginate(section, html).breakTokens : [];
+      return section && !isPhone() ? paginate(section, html).breakTokens : [];
     },
     /** Предпросмотр: настоящие страницы поверх скрытого (не уничтоженного) листа редактора; null — убрать. */
     renderPreview(html) {
@@ -331,7 +342,7 @@ export function mountCharter(root, charter) {
       if (!section) return;
       const box = doc.createElement('div');
       box.className = 'a4-preview paper-pages';
-      renderPages(box, { pages: paginate(section, withChangelog(section, html)).pages, section, revision: state.revision });
+      renderPages(box, { pages: pagesFor(section, withChangelog(section, html)), section, revision: state.revision });
       box.querySelectorAll('.tooltip').forEach((tip) => tip.setAttribute('tabindex', '0'));
       if (sheet) sheet.hidden = true;
       content.appendChild(box);

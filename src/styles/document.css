@@ -301,6 +301,11 @@
     letter-spacing: 0.08em;
   }
 
+  /* Страниц на телефоне нет — номер «стр. 1 из 1» не нужен. */
+  .a4-pageno {
+    display: none;
+  }
+
   /* Место под загнутый уголок, чтобы он не закрывал номер страницы. */
   .a4-foot {
     padding-right: 30px;
@@ -320,6 +325,13 @@
 
   .a4-body {
     margin-top: 14px;
+  }
+
+  /* Текст на телефоне чуть мельче, чтобы на строку помещалось больше. */
+  .a4-body.paper-body,
+  .a4-body .block-text {
+    font-size: 13.5px;
+    line-height: 1.65;
   }
 
   [data-charter-state='loading'] .paper-pages:empty {
