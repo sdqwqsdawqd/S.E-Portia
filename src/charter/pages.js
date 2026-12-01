@@ -46,13 +46,6 @@ export function createPage(doc, { section, revision, index, total, editing = fal
       el(doc, 'span', 'a4-pageno', `СТР. ${index + 1} ИЗ ${total}`),
     );
     page.append(foot);
-    if (index === total - 1) {
-      const seal = el(doc, 'img', 'a4-seal');
-      seal.src = `${import.meta.env.BASE_URL}assets/seal-spider.svg`;
-      seal.alt = '';
-      seal.setAttribute('aria-hidden', 'true');
-      page.append(seal);
-    }
   }
   return page;
 }

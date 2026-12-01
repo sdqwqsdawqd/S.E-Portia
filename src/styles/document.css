@@ -29,20 +29,6 @@
   box-shadow: 0 30px 60px -26px rgba(0, 0, 0, 0.78), 0 2px 0 rgba(255, 255, 255, 0.4) inset;
 }
 
-/* Печать отдела с паучком в конце раздела. */
-.a4-seal {
-  position: absolute;
-  left: calc(50% - 6px);
-  bottom: 10px;
-  width: 84px;
-  height: 84px;
-  margin-left: -42px;
-  opacity: 0.45;
-  transform: rotate(-12deg);
-  pointer-events: none;
-  mix-blend-mode: multiply;
-}
-
 .a4-web {
   position: absolute;
   top: 0;

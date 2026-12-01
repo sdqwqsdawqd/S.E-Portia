@@ -36,18 +36,15 @@ test.describe('фон и картинки', () => {
     expect(sources).toContain('web-corner.svg');
     // Свисающих нитей с пауком на фоне нет.
     expect(sources).not.toMatch(/web-strands|web-background|page-web|paper-web/);
-    for (const name of ['web-orb', 'web-corner', 'seal-spider']) {
+    for (const name of ['web-orb', 'web-corner']) {
       const ok = await page.evaluate((n) => fetch(`/S.E-Portia/assets/${n}.svg`).then((r) => r.ok && r.headers.get('content-type').includes('svg')), name);
       expect(ok, name).toBe(true);
     }
   });
 
-  test('the spider seal stands only on the last page of the section', async ({ page }) => {
-    const pages = page.locator('#right-page-content > article.a4-page');
-    const total = await pages.count();
-    expect(total).toBeGreaterThan(1);
-    await expect(page.locator('#right-page-content .a4-seal')).toHaveCount(1);
-    await expect(pages.nth(total - 1).locator('.a4-seal')).toHaveCount(1);
+  test('there is no stamp at the bottom of the pages', async ({ page }) => {
+    expect(await page.locator('#right-page-content > article.a4-page').count()).toBeGreaterThan(1);
+    await expect(page.locator('#right-page-content .a4-seal')).toHaveCount(0);
   });
 
   test('the big web takes about half the screen, the page web is faint and large', async ({ page }) => {
