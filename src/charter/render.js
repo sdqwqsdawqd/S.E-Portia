@@ -1,9 +1,14 @@
 import { sanitizeCharterHtml } from '../data/sanitize.js';
 import { createStringNav } from './string-nav.js';
 import { createPaperTurn } from './paper-turn.js';
+import { createPager } from './pager.js';
 import { paginateSection } from './paginate.js';
 import { createPage, measureMetrics, measureHost, renderPages, PAGE_WIDTH } from './pages.js';
 import { testHook } from '../test-hook.js';
+
+const PAGE_HEIGHT = 1123;
+const MIN_FIT_ZOOM = 0.75;
+const PAGER_ROOM = 72; // панель листания под листом и отступ
 
 const NAVS = [
   { selector: '.nav-list', item: 'nav-item', num: 'nav-num', label: 'nav-label' },
@@ -22,6 +27,7 @@ export function mountCharter(root, charter) {
   const content = doc.getElementById('right-page-content');
   const status = doc.getElementById('charterStatus');
   const turn = createPaperTurn(paper);
+  const pager = createPager(paper, { turn });
 
   const navs = NAVS
     .map((nav) => ({ ...nav, container: doc.querySelector(nav.selector) }))
@@ -72,14 +78,21 @@ export function mountCharter(root, charter) {
   }
 
   let mode = 'read';
+  let previewing = false;
   let relayoutTimer = 0;
 
   // Лист уменьшается целиком, чтобы страница A4 помещалась по ширине; разбивка от масштаба не зависит.
+  // На компьютере при чтении (и в предпросмотре) страница ещё и вписывается по высоте экрана, но не мельче 75 %.
   function applyZoom() {
     const area = paper.parentElement;
     const style = win.getComputedStyle(area);
     const available = area.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const zoom = Math.min(1, Math.max(0.1, available / PAGE_WIDTH));
+    let zoom = Math.min(1, Math.max(0.1, available / PAGE_WIDTH));
+    const desktop = win.matchMedia('(min-width: 901px)').matches;
+    if (desktop && (mode === 'read' || previewing)) {
+      const room = win.innerHeight - parseFloat(style.paddingTop) - PAGER_ROOM;
+      zoom = Math.min(zoom, Math.max(MIN_FIT_ZOOM, Math.min(1, room / PAGE_HEIGHT)));
+    }
     paper.style.setProperty('--sheet-zoom', String(Math.round(zoom * 1000) / 1000));
   }
 
@@ -87,7 +100,7 @@ export function mountCharter(root, charter) {
     win.clearTimeout(relayoutTimer);
     relayoutTimer = win.setTimeout(() => {
       const section = state.sections.find((s) => s.id === currentId);
-      if (section && mode === 'read') layout(section);
+      if (section && mode === 'read') layout(section, pager.page());
     }, 100);
   }
 
@@ -117,23 +130,25 @@ export function mountCharter(root, charter) {
     });
   }
 
-  function layout(section) {
+  function layout(section, startPage = 0) {
     const { pages } = paginate(section, state.pages[section.id]);
     renderPages(content, { pages, section, revision: state.revision });
+    pager.attach(content, startPage);
     // Подсказки доступны с клавиатуры и по касанию (iOS): tabindex добавляется при показе, в текст устава не попадает.
     content.querySelectorAll('.tooltip').forEach((tip) => tip.setAttribute('tabindex', '0'));
     if (testHook) testHook.layoutCount = (testHook.layoutCount || 0) + 1;
     watchImages();
   }
 
-  function renderSection(section) {
+  function renderSection(section, startPage = 0) {
     if (mode === 'edit') {
+      pager.detach();
       content.replaceChildren(createPage(doc, {
         section, revision: state.revision, index: 0, total: 1, editing: true,
       }));
       return;
     }
-    layout(section);
+    layout(section, startPage);
   }
 
   function renderStatus() {
@@ -184,7 +199,7 @@ export function mountCharter(root, charter) {
     const scrollTop = win.scrollY;
     markActive(kept.id);
     strings.forEach((string) => string.setActive(kept.id, { pluck: false }));
-    renderSection(kept);
+    renderSection(kept, pager.page());
     win.scrollTo({ top: scrollTop });
     announce(kept.id);
   }
@@ -195,6 +210,7 @@ export function mountCharter(root, charter) {
   // Если сборка упала на полпути, снимаем всё, что успели навесить: повторная попытка начинается с чистого листа.
   const teardown = () => {
     abort.abort();
+    pager.destroy();
     strings.forEach((string) => string.destroy());
     for (const nav of navs) nav.container.querySelectorAll('[data-target]').forEach((button) => button.remove());
   };
@@ -235,6 +251,7 @@ export function mountCharter(root, charter) {
       mode = next;
       const section = state.sections.find((s) => s.id === currentId);
       if (section) renderSection(section);
+      applyZoom();
     },
     editHost: () => content.querySelector('.a4-page.is-editing .a4-body'),
     /** Где в длинном листе редактора начнутся страницы 2, 3, … для данного HTML. */
@@ -248,6 +265,9 @@ export function mountCharter(root, charter) {
       const sheet = content.querySelector('.a4-page.is-editing');
       if (html === null) {
         if (sheet) sheet.hidden = false;
+        pager.detach();
+        previewing = false;
+        applyZoom();
         return;
       }
       const section = state.sections.find((s) => s.id === currentId);
@@ -258,7 +278,13 @@ export function mountCharter(root, charter) {
       box.querySelectorAll('.tooltip').forEach((tip) => tip.setAttribute('tabindex', '0'));
       if (sheet) sheet.hidden = true;
       content.appendChild(box);
+      pager.attach(box, 0);
+      previewing = true;
+      applyZoom();
     },
     relayout: scheduleRelayout,
+    /** Номер показанной страницы (с нуля) и переход на другую. */
+    page: () => pager.page(),
+    setPage: (n) => pager.go(n),
   };
 }
