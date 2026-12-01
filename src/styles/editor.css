@@ -1400,3 +1400,16 @@ html.is-preview .leadership-add-bar {
   border-radius: 999px;
   background: rgba(242, 239, 228, 0.9);
 }
+
+/* «изм. ДД.ММ.ГГ (ред. N)» рядом с «Сохранено». */
+.editor-lastchange {
+  margin-left: 10px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+}
+
+.editor-lastchange:empty {
+  display: none;
+}

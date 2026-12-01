@@ -86,12 +86,25 @@ test.describe('страницы A4', () => {
     }
   });
 
-  test('on a 375px phone the whole sheet is scaled, nothing scrolls sideways, tooltips stay visible', async ({ page }) => {
+  test('on a 375px phone the sheet is as wide as the screen, text is full size, nothing scrolls sideways, tooltips stay visible', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await open(page);
     const zoom = await page.evaluate(() => Number(getComputedStyle(document.getElementById('paperStack')).getPropertyValue('--sheet-zoom')));
-    expect(zoom).toBeGreaterThan(0);
-    expect(zoom).toBeLessThan(0.5);
+    expect(zoom).toBe(1);
+    const sheet = await page.locator('#right-page-content > article.a4-page').first().evaluate((el) => ({ w: el.offsetWidth, h: el.offsetHeight }));
+    expect(sheet.w).toBeGreaterThan(300);
+    expect(sheet.w).toBeLessThanOrEqual(375 - 32);
+    // Пропорции настоящего листа A4.
+    expect(sheet.h / sheet.w).toBeGreaterThan(1.38);
+    expect(sheet.h / sheet.w).toBeLessThan(1.45);
+    const size = await page.locator('#right-page-content .a4-body .block-text').first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    expect(size).toBeGreaterThanOrEqual(14);
+    // Ничего не вылезает за низ листа.
+    const overflow = await page.evaluate(() => [...document.querySelectorAll('#right-page-content > article.a4-page')]
+      .filter((p) => !p.classList.contains('is-tall') && !p.querySelector('.a4-flow[data-oversize]'))
+      .map((p) => p.querySelector('.a4-flow').getBoundingClientRect().bottom - p.querySelector('.a4-body').getBoundingClientRect().bottom)
+      .filter((d) => d > 2).length);
+    expect(overflow).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     const viewport = await page.locator('meta[name="viewport"]').getAttribute('content');
     expect(viewport).not.toMatch(/user-scalable\s*=\s*no|maximum-scale/);
@@ -196,5 +209,14 @@ test.describe('страницы A4', () => {
       .filter((d) => d > 2).length);
     await expect.poll(overflow, { timeout: 5000 }).toBe(0);
     expect(await page.evaluate(() => window.__portiaTest.underMeasureImagesOnce)).toBe(false);
+  });
+
+  test('turning the phone into a wide screen lays the pages out again at A4 size', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await open(page);
+    const phonePages = await page.locator('#right-page-content > article.a4-page').count();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(() => page.locator('#right-page-content > article.a4-page').first().evaluate((el) => el.offsetWidth)).toBe(794);
+    expect(await page.locator('#right-page-content > article.a4-page').count()).toBeLessThanOrEqual(phonePages);
   });
 });

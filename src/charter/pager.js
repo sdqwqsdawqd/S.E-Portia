@@ -4,8 +4,9 @@
 import { createPeel, restPoint } from './peel.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const REST = 52; // загиб уголка в покое
-const HOVER = 74; // загиб под мышью
+// Загиб уголка в покое и под мышью — по ширине листа (на телефоне меньше, чтобы не закрыть номер страницы).
+const restSize = (W) => Math.round(Math.min(52, W * 0.09));
+const hoverSize = (W) => Math.round(Math.min(74, W * 0.13));
 const TURN_SHARE = 0.32; // дальше этой доли диагонали — отпущенный лист переворачивается
 const SWIPE_MIN = 50;
 
@@ -88,8 +89,8 @@ export function createPager(paper, { turn, onChange }) {
     const page = list[index];
     const peel = createPeel(page);
     const { W, H } = peel.size();
-    peel.set(restPoint(W, H, REST));
-    rest = { peel, page, point: restPoint(W, H, REST), stop: null };
+    peel.set(restPoint(W, H, restSize(W)));
+    rest = { peel, page, point: restPoint(W, H, restSize(W)), stop: null };
     const grip = doc.createElement('span');
     grip.className = 'peel-grip';
     grip.title = 'Следующая страница — нажмите или потяните за уголок';
@@ -105,8 +106,8 @@ export function createPager(paper, { turn, onChange }) {
 
   function wireGrip(grip, state) {
     const { W, H } = state.peel.size();
-    grip.addEventListener('pointerenter', () => { if (!state.dragging) ease(state, restPoint(W, H, HOVER)); });
-    grip.addEventListener('pointerleave', () => { if (!state.dragging) ease(state, restPoint(W, H, REST)); });
+    grip.addEventListener('pointerenter', () => { if (!state.dragging) ease(state, restPoint(W, H, hoverSize(W))); });
+    grip.addEventListener('pointerleave', () => { if (!state.dragging) ease(state, restPoint(W, H, restSize(W))); });
     grip.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
       event.preventDefault();
@@ -135,16 +136,16 @@ export function createPager(paper, { turn, onChange }) {
         state.dragging = false;
         const pulled = Math.hypot(W - state.point[0], H - state.point[1]) / Math.hypot(W, H);
         if (!moved || pulled > TURN_SHARE) go(index + 1, { from: state.point });
-        else ease(state, restPoint(W, H, REST), 260);
+        else ease(state, restPoint(W, H, restSize(W)), 260);
       };
       const onCancel = () => {
         moved = true;
-        state.point = state.point ?? restPoint(W, H, REST);
+        state.point = state.point ?? restPoint(W, H, restSize(W));
         grip.removeEventListener('pointermove', onMove);
         grip.removeEventListener('pointerup', onUp);
         grip.removeEventListener('pointercancel', onCancel);
         state.dragging = false;
-        ease(state, restPoint(W, H, REST), 260);
+        ease(state, restPoint(W, H, restSize(W)), 260);
       };
       grip.addEventListener('pointermove', onMove);
       grip.addEventListener('pointerup', onUp);

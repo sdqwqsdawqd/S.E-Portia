@@ -55,4 +55,25 @@ test.describe('журнал изменений', () => {
     const stamp = [today.getDate(), today.getMonth() + 1, today.getFullYear() % 100].map((n) => String(n).padStart(2, '0')).join('.');
     await expect(page.locator('#right-page-content .a4-preview .changelog')).toHaveText(`Последнее изменение: ${stamp} (ред. 8)`);
   });
+
+  test('the editor shows when the charter was last changed, and updates it after saving', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mockBackup(page, null);
+    await mockSupabase(page, CHARTER);
+    await mockUpdateCharter(page);
+    await page.addInitScript(() => {
+      window.__portiaTest = { ...(window.__portiaTest || {}), ownerSession: { isOwner: true, email: 'owner@example.test' } };
+    });
+    await page.goto('./?edit=1');
+    const sheet = page.locator('#right-page-content .ProseMirror');
+    await expect(sheet).toBeVisible();
+    const stamp = page.locator('.editor-lastchange');
+    await expect(stamp).toHaveText('изм. 30.11.26 (ред. 7)');
+    await sheet.locator('p', { hasText: 'Текст правил' }).click();
+    await page.keyboard.type(' x');
+    await page.getByRole('button', { name: 'Сохранить' }).click();
+    const today = new Date();
+    const d = [today.getDate(), today.getMonth() + 1, today.getFullYear() % 100].map((n) => String(n).padStart(2, '0')).join('.');
+    await expect(stamp).toHaveText(`изм. ${d} (ред. 8)`);
+  });
 });

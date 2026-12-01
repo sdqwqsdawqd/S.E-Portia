@@ -76,6 +76,12 @@ export function lastChangeHtml(revision, updatedAt, { timeZone } = {}) {
   return `<div class="content-block changelog"><p>Последнее изменение: ${date} (ред. ${Number(revision) || 0})</p></div>`;
 }
 
+/** Для редактора: «изм. ДД.ММ.ГГ (ред. N)» (пусто, если даты нет). */
+export function lastChangeText(revision, updatedAt, { timeZone } = {}) {
+  const date = shortDate(updatedAt, timeZone);
+  return date ? `изм. ${date} (ред. ${Number(revision) || 0})` : '';
+}
+
 /** Раздел, под которым показывается дата последнего изменения. */
 export function isLogSection(section) {
   return /лог/i.test(section?.label ?? '');
