@@ -1,4 +1,5 @@
 // Редактор на листе: один TipTap-редактор на текущий раздел, верхняя панель, предпросмотр, сессия правки.
+import { DragTargetHighlight, setDragTarget } from './drag-target.js';
 import { icon, setIcon } from './icons.js';
 import { Editor, Extension, getSchema } from '@tiptap/core';
 import DragHandle from '@tiptap/extension-drag-handle';
@@ -70,16 +71,29 @@ export function mountEditor({ store, view, charter }) {
   let preview = false;
   let busy = false; // идёт сохранение: лист только для чтения
   let statusNote = null; // { text, kind } — до следующей правки
+  let dragPos = null; // блок под ручкой перетаскивания
 
   const extensions = [
     ...withLeadershipControls(charterExtensions(), { getEditor: () => editor, store }),
     MultiSelect,
+    DragTargetHighlight,
     DragHandle.configure({
       render: () => {
         const handle = el('div', 'drag-handle');
         handle.title = 'Перетащите, чтобы переставить блок';
         handle.setAttribute('aria-hidden', 'true');
+        handle.appendChild(icon('grip'));
+        // Наведение на ручку обводит блок, который она переставит (украшение ProseMirror, в HTML не попадает).
+        const mark = (on) => {
+          if (editor && !editor.isDestroyed) setDragTarget(editor.view, on ? dragPos : null);
+        };
+        handle.addEventListener('mouseenter', () => mark(true));
+        handle.addEventListener('mouseleave', () => mark(false));
+        handle.addEventListener('dragend', () => mark(false));
         return handle;
+      },
+      onNodeChange: ({ pos }) => {
+        dragPos = typeof pos === 'number' && pos >= 0 ? pos : null;
       },
     }),
     Extension.create({

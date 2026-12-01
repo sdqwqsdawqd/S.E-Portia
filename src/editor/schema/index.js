@@ -41,6 +41,8 @@ export function charterExtensions() {
       code: false,
       codeBlock: false,
       trailingNode: false,
+      // Линия, куда упадёт перетаскиваемый блок: бирюзовая нить (цвет и узелки — в editor.css).
+      dropcursor: { color: false, width: 3, class: 'charter-dropcursor' },
     }),
     CharterBold,
     CharterLink,
