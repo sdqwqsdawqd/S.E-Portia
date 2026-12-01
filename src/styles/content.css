@@ -46,6 +46,12 @@
   font-weight: 600;
 }
 
+/* В тёмной всплывающей подсказке жирный текст — того же светлого цвета, что и остальной (иначе не виден). */
+.paper-body .tooltip-box strong,
+.paper-body .tooltip-box b {
+  color: inherit;
+}
+
 /* ---- Блоки раздела ---- */
 
 .content-block {
