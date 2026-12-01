@@ -207,59 +207,6 @@ body::before {
   color: var(--text);
 }
 
-/* Страницы открытого раздела: маленькие пункты «01.1, 01.2 …» под ним. */
-.nav-sub {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  margin: 2px 0 6px 26px;
-  padding-left: 10px;
-  border-left: 1px dashed rgba(0, 188, 166, 0.22);
-}
-
-.nav-subitem {
-  display: flex;
-  align-items: baseline;
-  gap: 9px;
-  width: 100%;
-  min-width: 0;
-  padding: 4px 8px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--muted);
-  font-family: var(--font-text);
-  font-size: 12px;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.nav-subitem:hover {
-  background: rgba(0, 188, 166, 0.05);
-  color: var(--text-soft);
-}
-
-.nav-subitem.active {
-  color: var(--teal);
-  background: rgba(0, 188, 166, 0.08);
-}
-
-.nav-subnum {
-  flex-shrink: 0;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-}
-
-.nav-sublabel {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .nav-item.active {
   border-color: rgba(0, 188, 166, 0.22);
   border-left-color: var(--teal);

@@ -5,7 +5,7 @@ const SECTIONS = [{ id: 'page1', label: 'Правила' }, { id: 'page2', label
 const PAGE1 = '<div class="content-block"><h2 class="block-title">Пункт</h2><div class="block-text"><p>Текст правил</p></div></div>';
 const PAGE2 = '<div class="content-block"><h2 class="block-title">7 — Документация и утверждение</h2><div class="block-text"><p>Утверждено: офицер</p></div></div>';
 const OLD = [{ rev: 7, at: '2026-11-30T12:00:00.000Z', changed: ['Правила'], added: [], removed: [], renamed: [], reordered: false }];
-const CHARTER = { content: { page1: PAGE1, page2: PAGE2, __sections: JSON.stringify(SECTIONS), __changelog: JSON.stringify(OLD) }, revision: 7, updatedAt: null };
+const CHARTER = { content: { page1: PAGE1, page2: PAGE2, __sections: JSON.stringify(SECTIONS), __changelog: JSON.stringify(OLD) }, revision: 7, updatedAt: '2026-11-30T12:00:00.000Z' };
 
 test.describe('журнал изменений', () => {
   test('a visitor sees the log under the «Логи» section only', async ({ page }) => {
@@ -17,13 +17,11 @@ test.describe('журнал изменений', () => {
     await expect(page.locator('#right-page-content .changelog')).toHaveCount(0);
     await page.locator('.nav-list .nav-item').nth(1).click();
     const log = page.locator('#right-page-content .changelog');
-    await expect(log).toContainText('Журнал изменений');
-    await expect(log).toContainText('Ред. 7');
-    await expect(log).toContainText('30 ноября 2026');
-    await expect(log).toContainText('изменён: Правила');
-    // Ваш текст раздела — выше журнала.
+    await expect(log).toHaveText('Последнее изменение: 30.11.26 (ред. 7)');
+    // Ваш текст раздела — выше этой строки, списка записей нет.
     const text = await page.locator('#right-page-content').innerText();
-    expect(text.indexOf('Утверждено: офицер')).toBeLessThan(text.indexOf('Журнал изменений'));
+    expect(text.indexOf('Утверждено: офицер')).toBeLessThan(text.indexOf('Последнее изменение'));
+    expect(text).not.toContain('Журнал изменений');
   });
 
   test('saving adds an entry automatically; the log is not editable text', async ({ page }) => {
@@ -53,6 +51,8 @@ test.describe('журнал изменений', () => {
     expect(await page.evaluate(() => window.__portiaTest.editorSession.getPages().page2)).not.toContain('Журнал');
     // В предпросмотре — как у посетителя, уже с новой записью.
     await page.locator('.editor-preview-toggle').click();
-    await expect(page.locator('#right-page-content .a4-preview .changelog')).toContainText('Ред. 8');
+    const today = new Date();
+    const stamp = [today.getDate(), today.getMonth() + 1, today.getFullYear() % 100].map((n) => String(n).padStart(2, '0')).join('.');
+    await expect(page.locator('#right-page-content .a4-preview .changelog')).toHaveText(`Последнее изменение: ${stamp} (ред. 8)`);
   });
 });

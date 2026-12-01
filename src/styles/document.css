@@ -29,17 +29,6 @@
   box-shadow: 0 30px 60px -26px rgba(0, 0, 0, 0.78), 0 2px 0 rgba(255, 255, 255, 0.4) inset;
 }
 
-.a4-web {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 280px;
-  height: 280px;
-  opacity: 0.2;
-  pointer-events: none;
-  user-select: none;
-}
-
 .a4-head,
 .a4-foot {
   position: relative;

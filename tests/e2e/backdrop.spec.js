@@ -30,10 +30,10 @@ test.describe('фон и картинки', () => {
     const sources = await page.evaluate(() => [
       getComputedStyle(document.body, '::before').backgroundImage,
       getComputedStyle(document.body, '::after').backgroundImage,
-      document.querySelector('#right-page-content .a4-web')?.getAttribute('src'),
     ].join(' '));
     expect(sources).toContain('web-orb.svg');
-    expect(sources).toContain('web-corner.svg');
+    // Лист чистый: паутины в углу листа нет.
+    await expect(page.locator('#right-page-content .a4-web')).toHaveCount(0);
     // Свисающих нитей с пауком на фоне нет.
     expect(sources).not.toMatch(/web-strands|web-background|page-web|paper-web/);
     for (const name of ['web-orb', 'web-corner']) {
@@ -57,7 +57,7 @@ test.describe('фон и картинки', () => {
     expect(before.opacity).toBeLessThanOrEqual(0.14);
   });
 
-  test('the big web takes about a third of the screen, the page web is faint and large', async ({ page }) => {
+  test('the big web takes about a third of the screen', async ({ page }) => {
     const orb = await page.evaluate(() => {
       const r = getComputedStyle(document.body, '::before');
       const w = parseFloat(r.width);
@@ -66,9 +66,5 @@ test.describe('фон и картинки', () => {
     });
     expect(orb).toBeGreaterThan(0.28);
     expect(orb).toBeLessThan(0.42);
-    const corner = await page.locator('#right-page-content .a4-web').first()
-      .evaluate((el) => ({ w: el.getBoundingClientRect().width / parseFloat(getComputedStyle(document.getElementById('paperStack')).getPropertyValue('--sheet-zoom')), o: Number(getComputedStyle(el).opacity) }));
-    expect(corner.w).toBeGreaterThanOrEqual(250);
-    expect(corner.o).toBeLessThanOrEqual(0.25);
   });
 });
