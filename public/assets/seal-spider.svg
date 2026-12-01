@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="148" height="148" viewBox="0 0 148 148" fill="none">
+<g stroke="#0d6f63" fill="none">
+  <circle cx="74" cy="74" r="66" stroke-width="2.2"/>
+  <circle cx="74" cy="74" r="60" stroke-width="0.9"/>
+  <circle cx="74" cy="74" r="38" stroke-width="0.9"/>
+  <path d="M74 36V48M74 100V112M36 74H44M104 74H112" stroke-width="0.8"/>
+  <path d="M74 76Q60 57 52 62.6M74 76Q60 64.5 52 73.1M74 76Q60 71.5 52 82.9M74 76Q60 79 52 93.4M74 76Q88 57 96 62.6M74 76Q88 64.5 96 73.1M74 76Q88 71.5 96 82.9M74 76Q88 79 96 93.4" stroke-width="1.6" stroke-linecap="round"/>
+</g>
+<g fill="#0d6f63">
+  <ellipse cx="74" cy="66" rx="5" ry="5.5"/>
+  <ellipse cx="74" cy="81" rx="8" ry="10"/>
+</g>
+<defs><path id="ring" d="M74 74m-51 0a51 51 0 1 1 102 0a51 51 0 1 1 -102 0"/></defs>
+<text fill="#0d6f63" font-family="'IBM Plex Mono', 'Courier New', monospace" font-size="9.4" font-weight="700" letter-spacing="2.1">
+  <textPath href="#ring" startOffset="0">ОТДЕЛ PORTIA · KURODZAKURA S.E. · УСТАВ ·</textPath>
+</text>
+</svg>
