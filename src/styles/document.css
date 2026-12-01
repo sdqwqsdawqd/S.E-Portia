@@ -100,17 +100,12 @@
   margin-top: 22px;
 }
 
+/* Текст пунктов — мягкий Golos Text (как в меню и PORTIA OS); заголовки остаются машинописными. */
 .a4-body.paper-body,
-.a4-measure.paper-body {
-  font-family: var(--font-serif);
-  font-size: 14.5px;
-  line-height: 1.7;
-}
-
-/* Текст пунктов — шрифтом с засечками, как в печатном документе. */
+.a4-measure.paper-body,
 .a4-body .block-text,
 .a4-measure .block-text {
-  font-family: var(--font-serif);
+  font-family: var(--font-text);
   font-size: 14.5px;
   line-height: 1.7;
 }

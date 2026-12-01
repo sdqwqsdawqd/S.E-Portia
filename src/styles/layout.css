@@ -33,27 +33,32 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Круговая паутина за листом: заходит за правый верхний край, видимая часть — около половины экрана. */
+/* Круговая паутина в правом верхнем углу страницы (уезжает вверх вместе с ней при прокрутке).
+   Рамка не выходит за край экрана — в ней видна только часть паутины (центр паутины — за углом),
+   поэтому боковой прокрутки нет. Видимая часть — около трети ширины экрана. */
 body::before {
   content: '';
-  position: fixed;
+  position: absolute;
   z-index: 0;
-  top: -22vw;
-  right: -22vw;
-  width: 72vw;
-  height: 72vw;
-  background: url('/assets/web-orb.svg') center / contain no-repeat;
-  opacity: 0.2;
+  top: 0;
+  right: 0;
+  width: 35vw;
+  height: 35vw;
+  background-size: 50vw 50vw;
+  background-position: 0 -15vw;
+  background-image: url('/assets/web-orb.svg');
+  background-repeat: no-repeat;
+  opacity: 0.12;
   pointer-events: none;
 }
 
 @media (max-width: 900px) {
   body::before {
-    top: -260px;
-    right: -420px;
-    width: 900px;
-    height: 900px;
-    opacity: 0.14;
+    width: 60vw;
+    height: 60vw;
+    background-size: 90vw 90vw;
+    background-position: 0 -30vw;
+    opacity: 0.1;
   }
 }
 
@@ -395,14 +400,6 @@ body::before {
 @media (max-width: 900px) {
   html {
     scroll-padding-top: 122px;
-  }
-
-  body::before {
-    top: 60px;
-    right: -90px;
-    width: 520px;
-    height: 620px;
-    opacity: 0.16;
   }
 
   .app-shell {
