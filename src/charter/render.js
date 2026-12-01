@@ -28,7 +28,7 @@ export function mountCharter(root, charter) {
   const content = doc.getElementById('right-page-content');
   const status = doc.getElementById('charterStatus');
   const turn = createPaperTurn(paper);
-  const pager = createPager(paper, { turn });
+  const pager = createPager(paper, { turn, onChange: (index) => markSubnav(index) });
 
   const navs = NAVS
     .map((nav) => ({ ...nav, container: doc.querySelector(nav.selector) }))
@@ -140,6 +140,7 @@ export function mountCharter(root, charter) {
     const { pages } = paginate(section, withChangelog(section, state.pages[section.id]));
     renderPages(content, { pages, section, revision: state.revision });
     pager.attach(content, startPage);
+    renderSubnav(section);
     // Подсказки доступны с клавиатуры и по касанию (iOS): tabindex добавляется при показе, в текст устава не попадает.
     content.querySelectorAll('.tooltip').forEach((tip) => tip.setAttribute('tabindex', '0'));
     if (testHook) testHook.layoutCount = (testHook.layoutCount || 0) + 1;
@@ -149,12 +150,58 @@ export function mountCharter(root, charter) {
   function renderSection(section, startPage = 0) {
     if (mode === 'edit') {
       pager.detach();
+      removeSubnav();
       content.replaceChildren(createPage(doc, {
         section, revision: state.revision, index: 0, total: 1, editing: true,
       }));
       return;
     }
     layout(section, startPage);
+  }
+
+  // Страницы открытого раздела — маленькими пунктами «01.1, 01.2 …» под ним в меню слева.
+  function removeSubnav() {
+    doc.querySelectorAll('.nav-list .nav-sub').forEach((node) => node.remove());
+  }
+
+  function renderSubnav(section) {
+    removeSubnav();
+    const nav = doc.querySelector('.nav-list');
+    const pages = Array.from(content.querySelectorAll(':scope > article.a4-page'));
+    const owner = nav?.querySelector(`.nav-item[data-target="${CSS.escape(section.id)}"]`);
+    if (owner && pages.length > 1) {
+      const box = doc.createElement('div');
+      box.className = 'nav-sub';
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', `Страницы раздела ${section.num}`);
+      pages.forEach((sheet, i) => {
+        const item = doc.createElement('button');
+        item.type = 'button';
+        item.className = 'nav-subitem';
+        item.dataset.page = String(i);
+        const num = doc.createElement('span');
+        num.className = 'nav-subnum';
+        num.textContent = `${section.num}.${i + 1}`;
+        const text = doc.createElement('span');
+        text.className = 'nav-sublabel';
+        const heading = sheet.querySelector('.a4-flow .block-title, .a4-flow h2, .a4-flow h3');
+        text.textContent = heading?.textContent.replace(/s+/g, ' ').trim() || 'продолжение';
+        item.append(num, text);
+        box.appendChild(item);
+      });
+      owner.after(box);
+      markSubnav(pager.page());
+    }
+    strings.forEach((string) => string.redraw());
+  }
+
+  function markSubnav(index) {
+    doc.querySelectorAll('.nav-list .nav-subitem').forEach((item) => {
+      const on = Number(item.dataset.page) === index;
+      item.classList.toggle('active', on);
+      if (on) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
+    });
   }
 
   function renderStatus() {
@@ -226,6 +273,11 @@ export function mountCharter(root, charter) {
     })));
     for (const nav of navs) {
       nav.container.addEventListener('click', (event) => {
+        const sub = event.target.closest('.nav-subitem');
+        if (sub) {
+          pager.go(Number(sub.dataset.page));
+          return;
+        }
         const button = event.target.closest('[data-target]');
         if (button) show(button.dataset.target);
       }, { signal: abort.signal });

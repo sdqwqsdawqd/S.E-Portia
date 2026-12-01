@@ -33,7 +33,10 @@ test.describe('нить-струна в меню', () => {
       setTimeout(() => { window.requestAnimationFrame = original; resolve(count); }, 500);
     }));
     expect(frames).toBe(0);
-    expect(await path.getAttribute('d')).toBe(rest);
+    // В покое струна снова прямая (длина могла измениться: под разделом появились пункты страниц).
+    const across = (await path.getAttribute('d')).match(/-?\d+(\.\d+)?/g).map(Number).filter((_, i) => i % 2 === 0);
+    expect(new Set(across).size).toBe(1);
+    expect(rest).toMatch(/^M/);
   });
 
   test('active knot is larger', async ({ page }) => {
