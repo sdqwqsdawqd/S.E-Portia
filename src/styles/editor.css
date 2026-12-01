@@ -1341,3 +1341,43 @@ html.is-preview .leadership-add-bar {
     opacity: 1;
   }
 }
+
+/* Картинка с компьютера: рамка-паутина поверх листа, пока файл над ним. */
+.image-drop-zone {
+  position: absolute;
+  inset: 14px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border: 2px dashed var(--teal-dim);
+  border-radius: 10px;
+  background:
+    url('/assets/web-corner.svg') top right / 200px no-repeat,
+    url('/assets/web-corner.svg') bottom left / 200px no-repeat,
+    rgba(232, 244, 239, 0.88);
+  color: var(--teal-ink);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+.image-drop-zone .ui-icon {
+  width: 40px;
+  height: 40px;
+  stroke-width: 1.2;
+}
+
+.image-drop-zone.is-busy .ui-icon {
+  animation: editor-pulse 0.8s ease-in-out infinite alternate;
+}
+
+.image-drop-zone .image-drop-text {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(242, 239, 228, 0.9);
+}

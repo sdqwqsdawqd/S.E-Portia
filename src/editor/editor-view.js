@@ -1,4 +1,5 @@
 // Редактор на листе: один TipTap-редактор на текущий раздел, верхняя панель, предпросмотр, сессия правки.
+import { createImageDrop } from './image-drop.js';
 import { DragTargetHighlight, setDragTarget } from './drag-target.js';
 import { icon, setIcon } from './icons.js';
 import { Editor, Extension, getSchema } from '@tiptap/core';
@@ -77,6 +78,7 @@ export function mountEditor({ store, view, charter }) {
     ...withLeadershipControls(charterExtensions(), { getEditor: () => editor, store }),
     MultiSelect,
     DragTargetHighlight,
+    createImageDrop({ getEditor: () => editor, store }),
     DragHandle.configure({
       render: () => {
         const handle = el('div', 'drag-handle');
