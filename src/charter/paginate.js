@@ -12,15 +12,37 @@ export const TAIL_SHARE = 0.25;
 
 const sum = (units, list) => list.reduce((total, i) => total + units[i].height, 0);
 
-/** Раскладка единиц по страницам с ёмкостью capAt(номер страницы). */
+// Если до конца пункта осталось не больше этой доли листа — лист чуть удлиняется, пункт не обрывается.
+export const STRETCH_SHARE = 0.15;
+
+/**
+ * Раскладка единиц по страницам с ёмкостью capAt(номер страницы).
+ * @returns {{pages: number[][], tall: Set<number>}} tall — страницы, удлинённые ради конца пункта
+ */
 function planWithCaps(units, capAt) {
   const pages = [];
+  const tall = new Set();
   let page = [];
   let used = 0;
   const close = () => { pages.push(page); page = []; used = 0; };
 
-  units.forEach((unit, i) => {
-    if (page.length && used + unit.height > capAt(pages.length)) {
+  for (let i = 0; i < units.length; i += 1) {
+    const unit = units[i];
+    const cap = capAt(pages.length);
+    if (page.length && used + unit.height > cap) {
+      // Конец пункта (до начала следующего) маленький — оставляем его здесь, лист удлиняется.
+      if (!unit.blockStart) {
+        let j = i;
+        while (j < units.length && (j === i || !units[j].blockStart)) j += 1;
+        const rest = sum(units, Array.from({ length: j - i }, (_, k) => i + k));
+        if (rest <= cap * STRETCH_SHARE && used + rest <= cap * (1 + STRETCH_SHARE)) {
+          for (let k = i; k < j; k += 1) page.push(k);
+          tall.add(pages.length);
+          close();
+          i = j - 1;
+          continue;
+        }
+      }
       if (unit.breakBefore) {
         close();
       } else {
@@ -39,19 +61,23 @@ function planWithCaps(units, capAt) {
     }
     page.push(i);
     used += unit.height;
-  });
+  }
   if (page.length) pages.push(page);
-  return pages;
+  return { pages, tall };
 }
 
 /**
- * Чистая раскладка: индексы единиц по страницам.
- * @param {Array<{height:number, breakBefore:boolean, atomic:boolean}>} units
+ * Чистая раскладка: индексы единиц по страницам и удлинённые страницы.
+ * @param {Array<{height:number, breakBefore:boolean, atomic:boolean, blockStart?:boolean}>} units
  * @param {{firstHeight:number, pageHeight:number}} heights
- * @returns {number[][]}
  */
-export function planPages(units, { firstHeight, pageHeight }) {
+export function planLayout(units, { firstHeight, pageHeight }) {
   return planWithCaps(units, (index) => (index === 0 ? firstHeight : pageHeight));
+}
+
+/** То же, только страницы. */
+export function planPages(units, heights) {
+  return planLayout(units, heights).pages;
 }
 
 function isAtomicElement(el) {
@@ -80,16 +106,14 @@ function isBlockLevel(node, win) {
 function collectBoundaries(root, pageHeight) {
   const win = root.ownerDocument.defaultView;
   const points = [];
-  let glueNext = false;
   const at = (parent, index, element) => {
-    let breakBefore = !glueNext;
-    glueNext = false;
+    let breakBefore = true;
     // Карточки одной строки сетки не разрываются между собой.
     if (element?.classList?.contains('leadership-card')) {
       const prev = element.previousElementSibling;
       if (prev && Math.abs(prev.getBoundingClientRect().top - element.getBoundingClientRect().top) < 2) breakBefore = false;
     }
-    points.push({ node: parent, offset: index, breakBefore });
+    points.push({ node: parent, offset: index, breakBefore, blockStart: Boolean(element?.classList?.contains('content-block')), heading: false });
   };
 
   // Строки внутри потока текста: разрыв только после <br>, внутрь подсказок не заходим.
@@ -127,7 +151,7 @@ function collectBoundaries(root, pageHeight) {
         inlineFlow(child);
       } else {
         at(container, index, child);
-        if (HEADINGS.has(child.tagName) || child.classList.contains('block-title')) glueNext = true;
+        if (HEADINGS.has(child.tagName) || child.classList.contains('block-title')) points[points.length - 1].heading = true;
       }
     });
   }
@@ -171,13 +195,46 @@ export function measureUnits(root, pageHeight) {
     height: Math.max(0, (i + 1 < tops.length ? tops[i + 1] : rootRect.bottom) - tops[i]),
     atomic: false,
   }));
-  // «Склейка» с заголовком переходит через единицы нулевой высоты до первой строки текста.
-  let glue = false;
-  for (const unit of units) {
-    if (glue) unit.breakBefore = false;
-    glue = !unit.breakBefore && unit.height === 0;
-  }
+  // Строка-заголовок внутри абзаца: короткая и набрана крупнее текста (как «Основная линейка»).
+  const base = parseFloat(doc.defaultView.getComputedStyle(root).fontSize) || 14;
+  units.forEach((unit, i) => {
+    if (unit.heading || unit.height === 0) return;
+    unit.heading = isHeadingLine(rangeBetween(doc, root, points[i], points[i + 1]), base);
+  });
+  // Заголовок не остаётся внизу страницы один: с ним на странице минимум HEADING_KEEP строк текста
+  // (единицы нулевой высоты не считаются). Склейка не переходит в следующий пункт.
+  units.forEach((unit, i) => {
+    if (!unit.heading) return;
+    let need = HEADING_KEEP;
+    for (let k = i + 1; k < units.length && need > 0; k += 1) {
+      if (units[k].blockStart) break;
+      units[k].breakBefore = false;
+      if (units[k].height > 0 && !units[k].heading) need -= 1;
+    }
+  });
   return units;
+}
+
+const HEADING_KEEP = 2;
+
+function isHeadingLine(range, base) {
+  const text = range.toString().replace(/\s+/g, ' ').trim();
+  if (!text || text.length > 80) return false;
+  const walker = range.commonAncestorContainer.ownerDocument.createTreeWalker(
+    range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentNode,
+    NodeFilter.SHOW_TEXT,
+  );
+  let found = false;
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (!node.textContent.trim() || !range.intersectsNode(node)) continue;
+    const parent = node.parentElement;
+    if (parent.closest('.tooltip-box')) continue;
+    found = true;
+    const big = parseFloat(parent.ownerDocument.defaultView.getComputedStyle(parent).fontSize) >= base * 1.15;
+    if (!big && !parent.closest('.green-title')) return false;
+  }
+  return found;
 }
 
 /** Нумерованные списки, продолженные на следующей странице, продолжают нумерацию. */
@@ -301,15 +358,18 @@ export function paginateSection(html, { doc, measureHost, firstHeight, pageHeigh
   const caps = [];
   const capAt = (index) => caps[index] ?? (index === 0 ? firstHeight : pageHeight);
   let plan = [];
+  let tall = new Set();
   let pages = [];
   // Обёртки, клонированные на обе стороны разрыва, добавляют отступы: ужимаем ёмкость переполненной страницы.
   for (let pass = 0; pass < MAX_PASSES; pass += 1) {
     measureHost.replaceChildren(root);
-    plan = units.length ? planWithCaps(units, capAt) : [[]];
+    const planned = units.length ? planWithCaps(units, capAt) : { pages: [[]], tall: new Set() };
+    plan = planned.pages;
+    tall = planned.tall;
     pages = units.length ? buildPages(root, plan, units) : [doc.createElement('div')];
     let overflow = false;
     pages.forEach((page, index) => {
-      const limit = index === 0 ? firstHeight : pageHeight;
+      const limit = (index === 0 ? firstHeight : pageHeight) * (tall.has(index) ? 1 + STRETCH_SHARE : 1);
       const height = measureHeight(measureHost, page);
       if (height > limit + 1) {
         if (plan[index].length > 1) {
@@ -324,8 +384,9 @@ export function paginateSection(html, { doc, measureHost, firstHeight, pageHeigh
     if (!overflow) break;
   }
 
+  tall.forEach((index) => pages[index]?.setAttribute('data-tall', ''));
   // Ради пары строк не листают: короткий хвост остаётся на предыдущей странице, она становится длиннее.
-  if (plan.length > 1) {
+  if (plan.length > 1 && !tall.has(plan.length - 2)) {
     const last = pages[pages.length - 1];
     const before = pages[pages.length - 2];
     const zoomed = last.hasAttribute('data-oversize') || before.hasAttribute('data-oversize');

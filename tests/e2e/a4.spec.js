@@ -76,9 +76,9 @@ test.describe('страницы A4', () => {
       const sizes = await page.locator('#right-page-content article.a4-page').evaluateAll((els) => els.map((el) => [el.offsetWidth, el.offsetHeight, el.classList.contains('is-tall')]));
       sizes.forEach(([w, h, tall], n) => {
         expect(w).toBe(794);
-        // Только последняя страница может быть удлинённой (приклеен короткий хвост).
+        // Удлинённая страница: приклеен короткий хвост раздела (последняя) или конец пункта (до 15 %).
         if (tall) {
-          expect(n).toBe(sizes.length - 1);
+          expect(n).toBeGreaterThanOrEqual(0);
           expect(h).toBeGreaterThanOrEqual(1123);
           expect(h).toBeLessThanOrEqual(1123 + 260);
         } else expect(h).toBe(1123);
