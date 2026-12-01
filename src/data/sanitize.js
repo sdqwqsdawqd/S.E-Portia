@@ -1,6 +1,6 @@
 import DOMPurify from 'dompurify';
 
-const ALLOWED_CLASSES = new Set(('content-block block-title block-text brand-green green-title highlight-brand highlight-green highlight-orange highlight-purple highlight-red rank-lrs rank-jmrs rank-mrs rank-jhrs rank-hrs rank-prfs rank-ldrs tooltip tooltip-box tooltip-box-large doc-link content-list sub-list qualification-list leadership-grid leadership-card leader-photo leader-details media-width-50 media-width-75 media-width-100 media-align-left media-align-center media-align-right callout callout-note callout-warning callout-danger dash-list').split(/\s+/));
+const ALLOWED_CLASSES = new Set(('content-block block-title block-text brand-green green-title highlight-brand highlight-green highlight-orange highlight-purple highlight-red rank-lrs rank-jmrs rank-mrs rank-jhrs rank-hrs rank-prfs rank-ldrs tooltip tooltip-box tooltip-box-large doc-link content-list sub-list qualification-list leadership-grid leadership-card leader-photo leader-details media-width-50 media-width-75 media-width-100 media-align-left media-align-center media-align-right callout callout-note callout-warning callout-danger dash-list changelog').split(/\s+/));
 
 const ALLOWED_STYLES = new Set(['color', 'background-color', 'font-size', 'font-weight', 'font-style', 'text-decoration', 'text-align', 'width', 'max-width', 'height']);
 

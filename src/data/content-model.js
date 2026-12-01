@@ -40,9 +40,11 @@ export function parseSections(content) {
     .map((id, i) => ({ id, label: `Раздел ${id.match(PAGE_KEY)[1]}`, num: pad(i + 1) }));
 }
 
-export function buildContent(pages, sections) {
+/** Содержимое устава для сохранения; changelog — журнал изменений (если есть). */
+export function buildContent(pages, sections, changelog) {
   const out = { ...pages, __sections: JSON.stringify(sections) };
   delete out.__styles;
+  if (changelog?.length) out.__changelog = JSON.stringify(changelog);
   return out;
 }
 

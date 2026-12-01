@@ -18,7 +18,7 @@ function paginateIn(page, html, options = PAGE) {
     document.body.appendChild(probe);
     const heights = out.pages.map((pageEl) => {
       probe.replaceChildren(pageEl.cloneNode(true));
-      return { height: probe.getBoundingClientRect().height, oversize: pageEl.hasAttribute('data-oversize') };
+      return { height: probe.getBoundingClientRect().height, oversize: pageEl.hasAttribute('data-oversize'), tall: pageEl.hasAttribute('data-tall') };
     });
     const tooltipsWhole = out.pages.every((pageEl) => [...pageEl.querySelectorAll('.tooltip')].every((t) => t.querySelector('.tooltip-box')));
     const source = document.createElement('div');
@@ -58,7 +58,9 @@ test.describe('разбивка на страницы', () => {
       expect(r.tooltipsWhole, section.id).toBe(true);
       r.heights.forEach((h, i) => {
         const limit = i === 0 ? PAGE.firstHeight : PAGE.pageHeight;
-        if (!h.oversize) expect(h.height, `${section.id} page ${i + 1}`).toBeLessThanOrEqual(limit + 1);
+        // Удлинённая последняя страница (короткий хвост приклеен) — не больше чем на четверть листа.
+        const allowed = h.tall ? limit + PAGE.pageHeight * 0.25 : limit;
+        if (!h.oversize) expect(h.height, `${section.id} page ${i + 1}`).toBeLessThanOrEqual(allowed + 1);
       });
       expect(r.breakTops.length, section.id).toBe(r.count - 1);
     }
@@ -96,6 +98,18 @@ test.describe('разбивка на страницы', () => {
     expect(r.count).toBeGreaterThan(1);
     r.heights.forEach((h) => expect(h.oversize).toBe(false));
     expect(r.text).toBe(r.expected);
+  });
+
+  test('a short tail of a few lines stays on the previous page, which grows taller', async ({ page }) => {
+    const para = (n) => `<div class="content-block"><div class="block-text"><p>${Array.from({ length: n }, (_, i) => `строка ${i}`).join('<br>')}</p></div></div>`;
+    const small = await paginateIn(page, para(13), { firstHeight: 300, pageHeight: 300, width: 400 });
+    expect(small.count).toBe(1);
+    expect(small.heights[0].tall).toBe(true);
+    expect(small.breakTops).toEqual([]);
+    expect(small.text).toBe(small.expected);
+    const big = await paginateIn(page, para(19), { firstHeight: 300, pageHeight: 300, width: 400 });
+    expect(big.count).toBe(2);
+    expect(big.heights.some((h) => h.tall)).toBe(false);
   });
 
   test('an oversized image gets its own page and is marked to shrink', async ({ page }) => {

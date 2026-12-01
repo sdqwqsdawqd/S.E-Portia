@@ -140,6 +140,9 @@ test.describe('посетительская часть', () => {
       updatedAt: null,
     });
     await page.goto('./');
+    // Лист перераскладывается после загрузки шрифтов — фокус ставим, когда раскладка улеглась.
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(async () => { const a = await page.evaluate(() => window.__portiaTest.layoutCount); await page.waitForTimeout(250); return a === await page.evaluate(() => window.__portiaTest.layoutCount); }).toBe(true);
     const tip = page.locator('#right-page-content .tooltip').first();
     await expect(tip).toHaveAttribute('tabindex', '0');
     const box = tip.locator('.tooltip-box');

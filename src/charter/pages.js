@@ -85,6 +85,7 @@ export function renderPages(stack, { pages, section, revision }) {
   const doc = stack.ownerDocument;
   const sheets = pages.map((flow, index) => {
     const page = createPage(doc, { section, revision, index, total: pages.length });
+    if (flow.hasAttribute?.('data-tall')) page.classList.add('is-tall');
     page.querySelector('.a4-body').appendChild(flow);
     return page;
   });

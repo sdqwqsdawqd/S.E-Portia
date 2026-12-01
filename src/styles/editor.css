@@ -618,6 +618,25 @@ html.is-editing .content-area {
   outline: none;
 }
 
+/* Служебные элементы ProseMirror (его собственные стили отключены, injectCSS: false).
+   Без этого общее правило листа «img { display: block }» превращает невидимый разделитель
+   перед подсказкой в отдельную строку — появлялась пустая цветная плашка. */
+.charter-editor img.ProseMirror-separator {
+  display: inline !important;
+  width: 0 !important;
+  height: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+}
+
+.charter-editor.ProseMirror-hideselection *::selection {
+  background: transparent;
+}
+
+.charter-editor.ProseMirror-hideselection {
+  caret-color: transparent;
+}
+
 html.is-editing:not(.is-preview) .charter-editor .tooltip,
 html.is-editing:not(.is-preview) .charter-editor .leadership-card,
 html.is-editing:not(.is-preview) .charter-editor img {

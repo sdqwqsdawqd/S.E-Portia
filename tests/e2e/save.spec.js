@@ -62,7 +62,7 @@ test.describe('сохранение устава', () => {
     expect(calls).toHaveLength(1);
     const [first] = calls;
     expect(first.p_expected_revision).toBe(7);
-    expect(Object.keys(first.p_content).sort()).toEqual(['__sections', 'page1', 'page2']);
+    expect(Object.keys(first.p_content).sort()).toEqual(['__changelog', '__sections', 'page1', 'page2']);
     expect(first.p_content.page1).toContain('правки сохранено');
     expect(first.p_content.page2).toBe(PAGE2);
     expect(JSON.parse(first.p_content.__sections).map(({ id, label }) => ({ id, label }))).toEqual(SECTIONS);

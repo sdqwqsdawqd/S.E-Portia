@@ -1,4 +1,5 @@
 // Сохранение устава одним запросом: проверка ревизии, конфликт, истёкший вход, черновик, realtime в редакторе.
+import { appendEntry, changelogEntry } from '../data/changelog.js';
 import { buildContent } from '../data/content-model.js';
 import { AuthError, ConflictError } from '../data/charter-store.js';
 import { showNotice } from '../charter/notice.js';
@@ -53,7 +54,7 @@ function keepDraft(session, allowed = true) {
 /** Скачивает «мою копию» устава: {content, revision, updatedAt}. */
 export function downloadCopy(session) {
   const copy = {
-    content: buildContent(session.getPages(), session.getSections()),
+    content: buildContent(session.getPages(), session.getSections(), session.getCharter().changelog),
     revision: session.getCharter().revision,
     updatedAt: new Date().toISOString(),
   };
@@ -81,8 +82,14 @@ export async function saveAll(session, store, hooks = {}) {
     showNotice('Нечего сохранять: изменений нет', 3000);
     return 'clean';
   }
-  const content = buildContent(session.getPages(), session.getSections());
-  const expected = session.getCharter().revision;
+  // Журнал изменений: запись о том, что поменялось с прошлой сохранённой версии.
+  const base = session.getCharter();
+  const pages = session.getPages();
+  const sections = session.getSections();
+  const entry = changelogEntry(base, pages, sections);
+  const changelog = entry ? appendEntry(base.changelog ?? [], entry) : base.changelog;
+  const content = buildContent(pages, sections, changelog);
+  const expected = base.revision;
   session.setBusy(true);
   session.setStatus('Сохранение…', 'saving');
   try {

@@ -1,3 +1,4 @@
+import { parseChangelog } from './changelog.js';
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_KEY, OWNER_EMAIL, LOAD_TIMEOUT_MS } from '../config.js';
 import { parseSections, pagesOf } from './content-model.js';
@@ -13,6 +14,7 @@ function toCharter(content, revision, updatedAt, source) {
   return {
     pages: pagesOf(content),
     sections: parseSections(content),
+    changelog: parseChangelog(content),
     revision: Number(revision || 0),
     updatedAt: updatedAt || null,
     source,

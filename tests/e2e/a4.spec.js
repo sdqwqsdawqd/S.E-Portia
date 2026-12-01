@@ -73,8 +73,16 @@ test.describe('страницы A4', () => {
     for (let i = 0; i < charter.sections.length; i += 1) {
       await page.locator('.nav-list .nav-item').nth(i).click();
       await expect(page.locator('#right-page-content .a4-docno').first()).toHaveText(`ДОК. № ${pad(i + 1)}`);
-      const sizes = await page.locator('#right-page-content article.a4-page').evaluateAll((els) => els.map((el) => [el.offsetWidth, el.offsetHeight]));
-      sizes.forEach((s) => expect(s).toEqual([794, 1123]));
+      const sizes = await page.locator('#right-page-content article.a4-page').evaluateAll((els) => els.map((el) => [el.offsetWidth, el.offsetHeight, el.classList.contains('is-tall')]));
+      sizes.forEach(([w, h, tall], n) => {
+        expect(w).toBe(794);
+        // Только последняя страница может быть удлинённой (приклеен короткий хвост).
+        if (tall) {
+          expect(n).toBe(sizes.length - 1);
+          expect(h).toBeGreaterThanOrEqual(1123);
+          expect(h).toBeLessThanOrEqual(1123 + 260);
+        } else expect(h).toBe(1123);
+      });
     }
   });
 
@@ -122,6 +130,8 @@ test.describe('страницы A4', () => {
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
     await page.route('**/late.png', async (route) => { await gate; await route.fulfill({ contentType: 'image/png', body: png }); });
     await open(page, charter, 'domcontentloaded');
+    // Перераскладка после загрузки шрифтов не должна попасть в замер.
+    await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(500);
     const before = await page.evaluate(() => window.__portiaTest.layoutCount);
     release();

@@ -21,9 +21,9 @@ function isTyping(target) {
 
 /**
  * @param {HTMLElement} paper — #paperStack; панель встаёт сразу после него
- * @param {{turn: {captureCurrentSheet: Function, turnPaper: Function}}} options
+ * @param {{turn: {captureCurrentSheet: Function, turnPaper: Function}, onChange?: (index:number, total:number) => void}} options
  */
-export function createPager(paper, { turn }) {
+export function createPager(paper, { turn, onChange }) {
   const doc = paper.ownerDocument;
   const win = doc.defaultView;
 
@@ -61,6 +61,7 @@ export function createPager(paper, { turn }) {
     label.textContent = `Стр. ${index + 1} из ${list.length}`;
     prev.disabled = index <= 0;
     next.disabled = index >= list.length - 1;
+    onChange?.(index, list.length);
   }
 
   /** Подключает стопку страниц; start — номер страницы (с нуля), лишний обрезается до последней. */
