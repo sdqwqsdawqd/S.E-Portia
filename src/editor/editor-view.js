@@ -415,6 +415,7 @@ export function mountEditor({ store, view, charter }) {
     sections = renumber(next.sections);
     deleted.clear();
     statusNote = null;
+    syncView(); // лист и журнал изменений в «Логах» — из новой сохранённой версии
     const keep = editor && currentId && next.pages[currentId] === editor.getHTML();
     edits.clear();
     if (keep) {

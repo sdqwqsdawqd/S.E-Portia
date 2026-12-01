@@ -1,3 +1,4 @@
+import { changelogHtml, isLogSection } from '../data/changelog.js';
 import { sanitizeCharterHtml } from '../data/sanitize.js';
 import { createStringNav } from './string-nav.js';
 import { createPaperTurn } from './paper-turn.js';
@@ -130,8 +131,13 @@ export function mountCharter(root, charter) {
     });
   }
 
+  // Под текстом раздела «Логи» — автоматический журнал изменений (в правку редактора не входит).
+  function withChangelog(section, html) {
+    return isLogSection(section) ? `${html ?? ''}${changelogHtml(state.changelog ?? [])}` : html;
+  }
+
   function layout(section, startPage = 0) {
-    const { pages } = paginate(section, state.pages[section.id]);
+    const { pages } = paginate(section, withChangelog(section, state.pages[section.id]));
     renderPages(content, { pages, section, revision: state.revision });
     pager.attach(content, startPage);
     // Подсказки доступны с клавиатуры и по касанию (iOS): tabindex добавляется при показе, в текст устава не попадает.
@@ -274,7 +280,7 @@ export function mountCharter(root, charter) {
       if (!section) return;
       const box = doc.createElement('div');
       box.className = 'a4-preview paper-pages';
-      renderPages(box, { pages: paginate(section, html).pages, section, revision: state.revision });
+      renderPages(box, { pages: paginate(section, withChangelog(section, html)).pages, section, revision: state.revision });
       box.querySelectorAll('.tooltip').forEach((tip) => tip.setAttribute('tabindex', '0'));
       if (sheet) sheet.hidden = true;
       content.appendChild(box);
