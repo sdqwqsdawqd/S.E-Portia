@@ -47,15 +47,25 @@ test.describe('фон и картинки', () => {
     await expect(page.locator('#right-page-content .a4-seal')).toHaveCount(0);
   });
 
-  test('the big web takes about half the screen, the page web is faint and large', async ({ page }) => {
+  test('the big web is faint and pinned to the top corner of the page, scrolling away with it', async ({ page }) => {
+    const look = () => page.evaluate(() => {
+      const r = getComputedStyle(document.body, '::before');
+      return { position: r.position, opacity: Number(r.opacity) };
+    });
+    const before = await look();
+    expect(before.position).toBe('absolute');
+    expect(before.opacity).toBeLessThanOrEqual(0.14);
+  });
+
+  test('the big web takes about a third of the screen, the page web is faint and large', async ({ page }) => {
     const orb = await page.evaluate(() => {
       const r = getComputedStyle(document.body, '::before');
       const w = parseFloat(r.width);
       const visible = w + parseFloat(r.right); // right отрицательный — часть за краем
       return visible / window.innerWidth;
     });
-    expect(orb).toBeGreaterThan(0.42);
-    expect(orb).toBeLessThan(0.6);
+    expect(orb).toBeGreaterThan(0.28);
+    expect(orb).toBeLessThan(0.42);
     const corner = await page.locator('#right-page-content .a4-web').first()
       .evaluate((el) => ({ w: el.getBoundingClientRect().width / parseFloat(getComputedStyle(document.getElementById('paperStack')).getPropertyValue('--sheet-zoom')), o: Number(getComputedStyle(el).opacity) }));
     expect(corner.w).toBeGreaterThanOrEqual(250);
