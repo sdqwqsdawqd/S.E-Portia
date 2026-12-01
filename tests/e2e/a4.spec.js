@@ -54,10 +54,16 @@ test.describe('страницы A4', () => {
     }
   });
 
-  test('paragraph text uses the serif font', async ({ page }) => {
+  test('paragraph text uses the soft Golos Text font, headings stay typewriter', async ({ page }) => {
     await open(page);
     const family = await page.locator('#right-page-content .a4-body .block-text').first().evaluate((el) => getComputedStyle(el).fontFamily);
-    expect(family).toContain('IBM Plex Serif');
+    expect(family).toContain('Golos Text');
+    expect(family).not.toContain('Serif');
+    const heading = await page.locator('#right-page-content .a4-body .block-title').first().evaluate((el) => getComputedStyle(el).fontFamily);
+    expect(heading).toContain('IBM Plex Mono');
+    // Шрифт с засечками больше не загружается.
+    const links = await page.locator('link[rel="stylesheet"]').evaluateAll((ls) => ls.map((l) => l.href).join(' '));
+    expect(links).not.toContain('Plex+Serif');
   });
 
   test('every section uses the same page size', async ({ page }) => {
