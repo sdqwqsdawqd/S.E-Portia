@@ -1,7 +1,13 @@
 // Листание страниц раздела: видна одна страница A4, под листом «◀ Стр. k из M ▶».
 // Листать — кнопками, стрелками ←/→ и свайпом на телефоне. Все страницы остаются в DOM (размер и текст те же),
 // невидимые просто скрыты, поэтому разбивка, поиск по тексту и перелистывание работают как прежде.
+import { createPeel, restPoint } from './peel.js';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
+// Загиб уголка в покое и под мышью — по ширине листа (на телефоне меньше, чтобы не закрыть номер страницы).
+const restSize = (W) => Math.round(Math.min(52, W * 0.09));
+const hoverSize = (W) => Math.round(Math.min(74, W * 0.13));
+const TURN_SHARE = 0.32; // дальше этой доли диагонали — отпущенный лист переворачивается
 const SWIPE_MIN = 50;
 
 function chevron(doc, direction) {
@@ -61,18 +67,90 @@ export function createPager(paper, { turn, onChange }) {
     label.textContent = `Стр. ${index + 1} из ${list.length}`;
     prev.disabled = index <= 0;
     next.disabled = index >= list.length - 1;
-    // Края следующих листов под верхним и загнутый уголок — пока есть куда листать.
+    // Края следующих листов под верхним и загнутый уголок самого листа — пока есть куда листать.
     box.classList.toggle('has-more', index < list.length - 1);
-    box.querySelectorAll('.page-corner').forEach((corner) => corner.remove());
-    if (index < list.length - 1) {
-      const corner = doc.createElement('span');
-      corner.className = 'page-corner';
-      corner.setAttribute('aria-hidden', 'true');
-      corner.title = 'Следующая страница';
-      corner.addEventListener('click', () => go(index + 1));
-      list[index].appendChild(corner);
-    }
+    setRest();
     onChange?.(index, list.length);
+  }
+
+  // ---- Уголок листа: маленький загиб, его можно потянуть рукой ----
+  let rest = null; // { peel, page, stop }
+
+  function clearRest() {
+    rest?.stop?.();
+    rest?.peel.clear();
+    rest = null;
+  }
+
+  function setRest() {
+    clearRest();
+    const list = pages();
+    if (!box || index >= list.length - 1) return;
+    const page = list[index];
+    const peel = createPeel(page);
+    const { W, H } = peel.size();
+    peel.set(restPoint(W, H, restSize(W)));
+    rest = { peel, page, point: restPoint(W, H, restSize(W)), stop: null };
+    const grip = doc.createElement('span');
+    grip.className = 'peel-grip';
+    grip.title = 'Следующая страница — нажмите или потяните за уголок';
+    peel.layer.appendChild(grip);
+    wireGrip(grip, rest);
+  }
+
+  function ease(state, to, ms = 180) {
+    state.stop?.();
+    state.stop = state.peel.animate(state.point, to, ms, null);
+    state.point = to;
+  }
+
+  function wireGrip(grip, state) {
+    const { W, H } = state.peel.size();
+    grip.addEventListener('pointerenter', () => { if (!state.dragging) ease(state, restPoint(W, H, hoverSize(W))); });
+    grip.addEventListener('pointerleave', () => { if (!state.dragging) ease(state, restPoint(W, H, restSize(W))); });
+    grip.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      grip.setPointerCapture?.(event.pointerId);
+      state.stop?.();
+      state.dragging = true;
+      const startX = event.clientX;
+      const startY = event.clientY;
+      let moved = false;
+      const toPage = (e) => {
+        const rect = state.page.getBoundingClientRect();
+        const scale = rect.width / W || 1;
+        return [(e.clientX - rect.left) / scale, (e.clientY - rect.top) / scale];
+      };
+      const onMove = (e) => {
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) > 6) moved = true;
+        if (!moved) return;
+        const [x, y] = toPage(e);
+        state.point = [Math.min(W, Math.max(-W, x)), Math.min(H, Math.max(-H, y))];
+        state.peel.set(state.point);
+      };
+      const onUp = () => {
+        grip.removeEventListener('pointermove', onMove);
+        grip.removeEventListener('pointerup', onUp);
+        grip.removeEventListener('pointercancel', onCancel);
+        state.dragging = false;
+        const pulled = Math.hypot(W - state.point[0], H - state.point[1]) / Math.hypot(W, H);
+        if (!moved || pulled > TURN_SHARE) go(index + 1, { from: state.point });
+        else ease(state, restPoint(W, H, restSize(W)), 260);
+      };
+      const onCancel = () => {
+        moved = true;
+        state.point = state.point ?? restPoint(W, H, restSize(W));
+        grip.removeEventListener('pointermove', onMove);
+        grip.removeEventListener('pointerup', onUp);
+        grip.removeEventListener('pointercancel', onCancel);
+        state.dragging = false;
+        ease(state, restPoint(W, H, restSize(W)), 260);
+      };
+      grip.addEventListener('pointermove', onMove);
+      grip.addEventListener('pointerup', onUp);
+      grip.addEventListener('pointercancel', onCancel);
+    });
   }
 
   /** Подключает стопку страниц; start — номер страницы (с нуля), лишний обрезается до последней. */
@@ -85,21 +163,23 @@ export function createPager(paper, { turn, onChange }) {
   }
 
   function detach() {
+    clearRest();
     box?.classList.remove('is-paged', 'has-more');
-    box?.querySelectorAll('.page-corner').forEach((corner) => corner.remove());
     box = null;
     index = 0;
     bar.hidden = true;
   }
 
-  function go(target) {
+  function go(target, { from } = {}) {
     const total = pages().length;
     if (!box || target < 0 || target >= total || target === index) return;
     const snapshot = turn.captureCurrentSheet();
     const direction = target > index ? 1 : -1;
+    // Вперёд загиб продолжается с того места, где был уголок (в покое или под рукой).
+    const start = direction > 0 ? (from ?? rest?.point) : undefined;
     index = target;
     apply();
-    turn.turnPaper(snapshot, direction);
+    turn.turnPaper(snapshot, direction, { from: start });
     // Если верх листа ушёл вверх (или под липкую шапку на телефоне), новая страница начинается с её верха.
     const top = paper.getBoundingClientRect().top;
     const offset = parseFloat(win.getComputedStyle(doc.documentElement).scrollPaddingTop) || 0;
@@ -107,6 +187,8 @@ export function createPager(paper, { turn, onChange }) {
   }
 
   const abort = new AbortController();
+  // После перелистывания назад новый лист разогнут — снова кладём загиб уголка.
+  paper.addEventListener('paper:turned', () => { if (box) setRest(); }, { signal: abort.signal });
   doc.addEventListener('keydown', (event) => {
     if (!box || bar.hidden || event.defaultPrevented) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;

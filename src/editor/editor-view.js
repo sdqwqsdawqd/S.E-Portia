@@ -1,4 +1,5 @@
 // Редактор на листе: один TipTap-редактор на текущий раздел, верхняя панель, предпросмотр, сессия правки.
+import { lastChangeText } from '../data/changelog.js';
 import { createImageDrop } from './image-drop.js';
 import { DragTargetHighlight, setDragTarget } from './drag-target.js';
 import { icon, setIcon } from './icons.js';
@@ -137,7 +138,9 @@ export function mountEditor({ store, view, charter }) {
   const exit = barButton('Выйти', 'editor-only editor-exit', () => exitEditor(), 'exit');
   exit.title = 'Выйти из редактора';
   const statusWrap = el('div', 'editor-bar-status');
-  statusWrap.append(title, status);
+  // Когда устав менялся в последний раз — рядом с состоянием сохранения.
+  const lastChange = el('span', 'editor-lastchange');
+  statusWrap.append(title, status, lastChange);
   const actions = el('div', 'editor-bar-actions');
   actions.append(undo, redo, previewButton, sectionsButton, historyButton, save, exit);
   bar.append(statusWrap, actions);
@@ -177,6 +180,7 @@ export function mountEditor({ store, view, charter }) {
   function refreshBar() {
     const dirty = isDirty();
     status.textContent = statusNote?.text ?? (dirty ? statusDirty(changeCount()) : STATUS_SAVED);
+    lastChange.textContent = lastChangeText(base.revision, base.updatedAt);
     status.classList.toggle('is-dirty', dirty && statusNote?.kind !== 'error');
     status.classList.toggle('is-error', statusNote?.kind === 'error');
     status.classList.toggle('is-busy', statusNote?.kind === 'saving');

@@ -90,14 +90,20 @@ export function mountCharter(root, charter) {
     const area = paper.parentElement;
     const style = win.getComputedStyle(area);
     const available = area.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    let zoom = Math.min(1, Math.max(0.1, available / (PAGE_WIDTH + 2 * BOARD_SIDE)));
     const desktop = win.matchMedia('(min-width: 901px)').matches;
+    // На телефоне лист и так шириной с экран (CSS) — не уменьшаем.
+    let zoom = desktop ? Math.min(1, Math.max(0.1, available / (PAGE_WIDTH + 2 * BOARD_SIDE))) : 1;
     if (desktop && (mode === 'read' || previewing)) {
       const room = win.innerHeight - parseFloat(style.paddingTop) - PAGER_ROOM;
       zoom = Math.min(zoom, Math.max(MIN_FIT_ZOOM, Math.min(1, room / (PAGE_HEIGHT + BOARD_VERTICAL))));
     }
     paper.style.setProperty('--sheet-zoom', String(Math.round(zoom * 1000) / 1000));
+    // Ширина листа сменилась (телефон ↔ компьютер, поворот экрана) — страницы разбиваются заново.
+    const width = content.querySelector(':scope > article.a4-page')?.offsetWidth;
+    if (mode === 'read' && laidWidth && width && width !== laidWidth) scheduleRelayout();
   }
+
+  let laidWidth = 0;
 
   function scheduleRelayout() {
     win.clearTimeout(relayoutTimer);
@@ -177,10 +183,22 @@ export function mountCharter(root, charter) {
     return isLogSection(section) ? `${html ?? ''}${lastChangeHtml(state.revision, state.updatedAt)}` : html;
   }
 
+  // На телефоне страниц нет: раздел — один длинный лист шириной с экран.
+  const isPhone = () => !win.matchMedia('(min-width: 901px)').matches;
+  function pagesFor(section, html) {
+    if (!isPhone()) return paginate(section, html).pages;
+    const flow = doc.createElement('div');
+    flow.className = 'a4-flow';
+    flow.innerHTML = sanitizeCharterHtml(html ?? '');
+    flow.setAttribute('data-tall', '');
+    return [flow];
+  }
+
   function layout(section, startPage = 0) {
-    const { pages } = paginate(section, withChangelog(section, state.pages[section.id]));
+    const pages = pagesFor(section, withChangelog(section, state.pages[section.id]));
     renderPages(content, { pages, section, revision: state.revision });
     pager.attach(content, startPage);
+    laidWidth = content.querySelector(':scope > article.a4-page')?.offsetWidth ?? 0;
     if (!pageOverflows()) heals = 0;
     watchOverflow();
     // Подсказки доступны с клавиатуры и по касанию (iOS): tabindex добавляется при показе, в текст устава не попадает.
@@ -307,7 +325,7 @@ export function mountCharter(root, charter) {
     /** Где в длинном листе редактора начнутся страницы 2, 3, … для данного HTML. */
     measureBreaks(html) {
       const section = state.sections.find((s) => s.id === currentId);
-      return section ? paginate(section, html).breakTokens : [];
+      return section && !isPhone() ? paginate(section, html).breakTokens : [];
     },
     /** Предпросмотр: настоящие страницы поверх скрытого (не уничтоженного) листа редактора; null — убрать. */
     renderPreview(html) {
@@ -324,7 +342,7 @@ export function mountCharter(root, charter) {
       if (!section) return;
       const box = doc.createElement('div');
       box.className = 'a4-preview paper-pages';
-      renderPages(box, { pages: paginate(section, withChangelog(section, html)).pages, section, revision: state.revision });
+      renderPages(box, { pages: pagesFor(section, withChangelog(section, html)), section, revision: state.revision });
       box.querySelectorAll('.tooltip').forEach((tip) => tip.setAttribute('tabindex', '0'));
       if (sheet) sheet.hidden = true;
       content.appendChild(box);

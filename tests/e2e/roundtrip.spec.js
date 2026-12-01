@@ -87,6 +87,8 @@ test.describe('схема редактора: вид после сохранен
           await Promise.all([...document.querySelectorAll('#right-page-content img')]
             .map((img) => (img.complete ? null : new Promise((r) => { img.onload = r; img.onerror = r; }))));
         });
+        // Раскладка улеглась (после шрифтов, картинок и страховки от вылезания).
+        await expect.poll(async () => { const n = await page.evaluate(() => window.__portiaTest.layoutCount); await page.waitForTimeout(250); return n === await page.evaluate(() => window.__portiaTest.layoutCount); }).toBe(true);
         await page.mouse.move(0, 0);
       };
       const shoot = async () => {

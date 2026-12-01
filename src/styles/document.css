@@ -13,16 +13,18 @@
   isolation: isolate;
   width: calc(794px + 2 * var(--board-side));
   padding: var(--board-top) var(--board-side) var(--board-bottom);
-  border-radius: 18px;
+  /* Оргалит: тёмно-коричневая доска с мелкой фактурой, скошенный светлый край. */
+  border-radius: 14px;
   background:
-    radial-gradient(ellipse 80% 60% at 30% 20%, rgba(255, 220, 170, 0.08), transparent 70%),
-    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 3px),
-    linear-gradient(165deg, #6a4529 0%, #553620 45%, #432a18 100%);
+    url('/assets/board-grain.svg') center / 220px 220px,
+    radial-gradient(ellipse 90% 70% at 35% 15%, rgba(255, 214, 160, 0.07), transparent 65%),
+    linear-gradient(170deg, #4e3220 0%, #3f2819 55%, #33200f 100%);
   box-shadow:
-    0 40px 70px -32px rgba(0, 0, 0, 0.9),
-    0 0 0 1px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 230, 190, 0.12),
-    inset 0 -2px 6px rgba(0, 0, 0, 0.35);
+    0 36px 60px -30px rgba(0, 0, 0, 0.9),
+    0 0 0 1px #24160b,
+    inset 0 0 0 2px rgba(120, 80, 45, 0.45),
+    inset 0 2px 1px rgba(255, 220, 170, 0.14),
+    inset 0 -3px 5px rgba(0, 0, 0, 0.4);
   zoom: var(--sheet-zoom);
 }
 
@@ -69,32 +71,37 @@
   transform: rotate(-0.25deg);
 }
 
-/* Загнутый уголок: щелчок — следующая страница. */
-.page-corner {
+/* Загиб листа: срезанная часть листа лежит поверх изнанкой (см. src/charter/peel.js). */
+.peel-layer {
+  position: absolute;
+  z-index: 4;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.peel-lift,
+.peel-flap {
+  position: absolute;
+}
+
+.peel-lift {
+  inset: 0;
+}
+
+/* Место, за которое берут уголок (не обрезается clip-path листа). */
+.peel-grip {
   position: absolute;
   right: 0;
   bottom: 0;
-  z-index: 5;
-  width: 44px;
-  height: 44px;
-  background: linear-gradient(135deg, #d6cdb6 0 50%, transparent 50%);
-  box-shadow: -2px -2px 5px -2px rgba(0, 0, 0, 0.3);
+  width: 96px;
+  height: 96px;
   pointer-events: auto;
-  cursor: pointer;
-  transition: width 0.25s ease, height 0.25s ease;
+  cursor: grab;
+  touch-action: none;
 }
 
-/* Треугольник «под» загибом — цвет доски. */
-.page-corner::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(315deg, #4a2f1b 0 50%, transparent 50%);
-}
-
-.page-corner:hover {
-  width: 62px;
-  height: 62px;
+.peel-grip:active {
+  cursor: grabbing;
 }
 
 .a4-page {
@@ -232,75 +239,109 @@
   color: var(--danger);
 }
 
-/* Перелистывание: верхний лист берут за нижний правый угол, он приподнимается и уходит вверх под зажим.
-   Назад — прежний лист опускается сверху на стопку. */
+/* Перелистывание: снимок прежнего листа поверх нового; загиб рисует src/charter/paper-turn.js. */
 .paper-turn-sheet {
   position: absolute;
   top: var(--board-top);
   left: var(--board-side);
   right: var(--board-side);
   z-index: 6;
-  overflow: hidden;
+  overflow: visible;
   pointer-events: none;
-  transform-origin: 50% 0;
-  backface-visibility: hidden;
-  will-change: transform, opacity;
 }
 
-.paper-turn-sheet.paper-turn-up {
-  animation: page-lift 720ms cubic-bezier(0.45, 0, 0.25, 1) forwards;
-}
-
-/* Тень от загиба на уходящем листе. */
-.paper-turn-sheet.paper-turn-up::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(315deg, rgba(0, 0, 0, 0.28), transparent 45%);
-  animation: page-shade 720ms ease forwards;
-}
-
+/* Назад: снимок прежнего листа — ниже, новый лист разгибается поверх. */
 .paper-turn-sheet.paper-turn-down {
   z-index: 0;
-  animation: page-hold 720ms linear forwards;
 }
 
 .paper-stack.is-returning .paper-pages {
   z-index: 7;
 }
 
-.a4-page.page-return {
-  transform-origin: 50% 0;
-  animation: page-return 720ms cubic-bezier(0.45, 0, 0.25, 1) both;
-}
-
-@keyframes page-lift {
-  0% { transform: perspective(2400px) rotate3d(1, -0.35, 0, 0deg); opacity: 1; }
-  28% { transform: perspective(2400px) rotate3d(1, -0.35, 0, -16deg) translateY(-6px); opacity: 1; }
-  100% { transform: perspective(2400px) rotate3d(1, -0.15, 0, -96deg) translateY(-40px); opacity: 0; }
-}
-
-@keyframes page-return {
-  0% { transform: perspective(2400px) rotate3d(1, -0.15, 0, -96deg) translateY(-40px); opacity: 0; }
-  72% { transform: perspective(2400px) rotate3d(1, -0.35, 0, -12deg) translateY(-4px); opacity: 1; }
-  100% { transform: perspective(2400px) rotate3d(1, -0.35, 0, 0deg); opacity: 1; }
-}
-
-@keyframes page-hold {
-  from { opacity: 1; }
-  to { opacity: 1; }
-}
-
-@keyframes page-shade {
-  0% { opacity: 0; }
-  40% { opacity: 1; }
-  100% { opacity: 0.6; }
-}
-
+/* Телефон: лист шириной с экран и с пропорциями A4, текст обычного размера (без уменьшения);
+   разбивка на страницы считается под эту ширину. Доска тоньше. */
 @media (max-width: 900px) {
-  /* Подсказка-«шторка» на телефоне читается в обычном размере, несмотря на уменьшенный лист. */
-  .paper-stack .tooltip-box {
-    zoom: calc(1 / var(--sheet-zoom));
+  :root {
+    --page-w: calc(100vw - 32px - 16px);
+    --page-h: calc(var(--page-w) * 1.4142);
+  }
+
+  .paper-stack {
+    --board-top: 40px;
+    --board-side: 8px;
+    --board-bottom: 12px;
+    width: calc(var(--page-w) + 2 * var(--board-side));
+    border-radius: 12px;
+  }
+
+  .paper-stack::before {
+    top: 3px;
+    width: 180px;
+    height: 56px;
+    margin-left: -90px;
+  }
+
+  .a4-page {
+    width: var(--page-w);
+    height: var(--page-h);
+    padding: 24px 18px 16px;
+  }
+
+  .a4-page.is-tall,
+  .a4-page.is-editing {
+    height: auto;
+    min-height: var(--page-h);
+  }
+
+  .a4-head,
+  .a4-foot {
+    gap: 8px;
+    font-size: 8.5px;
+    letter-spacing: 0.08em;
+  }
+
+  /* Страниц на телефоне нет — номер «стр. 1 из 1» не нужен. */
+  .a4-pageno {
+    display: none;
+  }
+
+  /* Место под загнутый уголок, чтобы он не закрывал номер страницы. */
+  .a4-foot {
+    padding-right: 30px;
+  }
+
+  .a4-title {
+    margin: 16px 0 4px;
+  }
+
+  .a4-title-main {
+    font-size: 15px;
+  }
+
+  .a4-title-section {
+    font-size: 9px;
+  }
+
+  .a4-body {
+    margin-top: 14px;
+  }
+
+  /* Текст на телефоне чуть мельче, чтобы на строку помещалось больше. */
+  .a4-body.paper-body,
+  .a4-body .block-text {
+    font-size: 13.5px;
+    line-height: 1.65;
+  }
+
+  [data-charter-state='loading'] .paper-pages:empty {
+    width: var(--page-w);
+    height: var(--page-h);
+  }
+
+  .peel-grip {
+    width: 72px;
+    height: 72px;
   }
 }
 
