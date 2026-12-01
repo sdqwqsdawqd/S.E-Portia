@@ -19,14 +19,9 @@ export function createPage(doc, { section, revision, index, total, editing = fal
   const page = el(doc, 'article', editing ? 'a4-page is-editing' : 'a4-page');
   page.setAttribute('aria-label', editing ? `Раздел ${section.num}` : `Страница ${index + 1} из ${total}`);
 
-  const web = el(doc, 'img', 'a4-web');
-  web.src = `${import.meta.env.BASE_URL}assets/web-corner.svg`;
-  web.alt = '';
-  web.setAttribute('aria-hidden', 'true');
-
   const head = el(doc, 'header', 'a4-head');
   head.append(el(doc, 'span', 'a4-org', PAGE_HEAD), el(doc, 'span', 'a4-docno', `ДОК. № ${section.num}`));
-  page.append(web, head);
+  page.append(head);
 
   if (index === 0) {
     const title = el(doc, 'div', 'a4-title');

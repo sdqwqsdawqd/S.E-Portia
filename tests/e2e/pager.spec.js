@@ -19,8 +19,8 @@ async function open(page, size = { width: 1440, height: 900 }) {
 const pager = (page) => page.locator('.pager');
 const label = (page) => page.locator('.pager-label');
 const current = (page) => page.locator('#right-page-content > article.a4-page.is-current');
-const next = (page) => page.getByRole('button', { name: 'Следующая страница' });
-const prev = (page) => page.getByRole('button', { name: 'Предыдущая страница' });
+const next = (page) => page.locator('.pager-next');
+const prev = (page) => page.locator('.pager-prev');
 
 test.describe('листание страниц', () => {
   test('a long section shows one page at a time with «Стр. k из M»', async ({ page }) => {

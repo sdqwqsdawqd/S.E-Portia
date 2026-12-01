@@ -15,3 +15,9 @@ describe('bootMode', () => {
     expect(bootMode({ reducedMotion: true, embedded: false, seen: false })).toBe('full');
   });
 });
+
+describe('animations switched off', () => {
+  it('gives a quiet boot screen', () => {
+    expect(bootMode({ embedded: false, seen: false, motion: false })).toBe('quiet');
+  });
+});

@@ -1,6 +1,6 @@
 // Журнал изменений устава: при каждом сохранении редактор дописывает запись (номер редакции, дата, какие
-// разделы изменены). Хранится в самом уставе (`__changelog`), чтобы его видели посетители;
-// показывается под текстом раздела «Логи». Последние CHANGELOG_LIMIT записей, новые сверху.
+// разделы изменены). Хранится в самом уставе (`__changelog`, последние CHANGELOG_LIMIT записей, новые сверху).
+// Посетителю под текстом раздела «Логи» показывается одна строка — дата последнего изменения.
 export const CHANGELOG_LIMIT = 10;
 
 const names = (value) => (Array.isArray(value) ? value.filter((n) => typeof n === 'string') : []);
@@ -62,41 +62,21 @@ export function appendEntry(list, entry) {
   return [entry, ...list.filter((e) => e.rev !== entry.rev)].slice(0, CHANGELOG_LIMIT);
 }
 
-const escape = (text) => String(text)
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-function formatDate(iso, timeZone) {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', timeZone })
-    .replace(/\s*г\.?$/, '');
+/** ДД.ММ.ГГ */
+function shortDate(iso, timeZone) {
+  const date = new Date(iso ?? '');
+  if (!iso || Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone });
 }
 
-function describe(entry) {
-  const parts = [];
-  const list = (word, many, items) => {
-    if (items.length) parts.push(`${items.length > 1 ? many : word}: ${items.map(escape).join(', ')}`);
-  };
-  list('изменён', 'изменены', entry.changed);
-  list('добавлен', 'добавлены', entry.added);
-  list('удалён', 'удалены', entry.removed);
-  entry.renamed.forEach(([from, to]) => parts.push(`переименован: «${escape(from)}» → «${escape(to)}»`));
-  if (entry.reordered) parts.push('изменён порядок разделов');
-  return parts.join('; ');
+/** Строка «Последнее изменение: ДД.ММ.ГГ (ред. N)» под текстом раздела «Логи» (пусто, если даты нет). */
+export function lastChangeHtml(revision, updatedAt, { timeZone } = {}) {
+  const date = shortDate(updatedAt, timeZone);
+  if (!date) return '';
+  return `<div class="content-block changelog"><p>Последнее изменение: ${date} (ред. ${Number(revision) || 0})</p></div>`;
 }
 
-/** HTML блока «Журнал изменений» (пустая строка, если записей нет). */
-export function changelogHtml(list, { timeZone } = {}) {
-  if (!list.length) return '';
-  const items = list.map((entry) => {
-    const date = formatDate(entry.at, timeZone);
-    return `<li><p><strong>Ред. ${entry.rev}</strong>${date ? ` · ${escape(date)}` : ''} — ${describe(entry)}</p></li>`;
-  }).join('');
-  return `<div class="content-block changelog"><h2 class="block-title">Журнал изменений</h2>`
-    + `<div class="block-text"><ul class="dash-list">${items}</ul></div></div>`;
-}
-
-/** Раздел, под которым показывается журнал. */
+/** Раздел, под которым показывается дата последнего изменения. */
 export function isLogSection(section) {
   return /лог/i.test(section?.label ?? '');
 }

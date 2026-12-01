@@ -4,16 +4,97 @@
   --sheet-zoom: 1;
 }
 
+/* Планшет: коричневая доска, сверху металлический зажим, на доске — стопка листов. */
 .paper-stack {
+  --board-top: 74px;
+  --board-side: 26px;
+  --board-bottom: 30px;
   position: relative;
-  width: 794px;
+  isolation: isolate;
+  width: calc(794px + 2 * var(--board-side));
+  padding: var(--board-top) var(--board-side) var(--board-bottom);
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse 80% 60% at 30% 20%, rgba(255, 220, 170, 0.08), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 3px),
+    linear-gradient(165deg, #6a4529 0%, #553620 45%, #432a18 100%);
+  box-shadow:
+    0 40px 70px -32px rgba(0, 0, 0, 0.9),
+    0 0 0 1px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 230, 190, 0.12),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.35);
   zoom: var(--sheet-zoom);
 }
 
+.paper-stack::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  z-index: 8;
+  width: 320px;
+  height: 100px;
+  margin-left: -160px;
+  background: url('/assets/clip.svg') center / contain no-repeat;
+  filter: drop-shadow(0 7px 6px rgba(0, 0, 0, 0.5));
+  pointer-events: none;
+}
+
 .paper-pages {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 28px;
+}
+
+/* Под верхним листом видны края следующих. */
+.paper-pages.has-more::before,
+.paper-pages.has-more::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  border: 1px solid var(--paper-edge);
+  background: #e6e0cf;
+  pointer-events: none;
+}
+
+.paper-pages.has-more::before {
+  inset: 6px -5px -7px 5px;
+  transform: rotate(0.35deg);
+}
+
+.paper-pages.has-more::after {
+  inset: 12px -9px -12px 9px;
+  background: #d9d2bf;
+  transform: rotate(-0.25deg);
+}
+
+/* Загнутый уголок: щелчок — следующая страница. */
+.page-corner {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 44px;
+  height: 44px;
+  background: linear-gradient(135deg, #d6cdb6 0 50%, transparent 50%);
+  box-shadow: -2px -2px 5px -2px rgba(0, 0, 0, 0.3);
+  pointer-events: auto;
+  cursor: pointer;
+  transition: width 0.25s ease, height 0.25s ease;
+}
+
+/* Треугольник «под» загибом — цвет доски. */
+.page-corner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(315deg, #4a2f1b 0 50%, transparent 50%);
+}
+
+.page-corner:hover {
+  width: 62px;
+  height: 62px;
 }
 
 .a4-page {
@@ -27,17 +108,6 @@
   border: 1px solid var(--paper-edge);
   color: var(--ink);
   box-shadow: 0 30px 60px -26px rgba(0, 0, 0, 0.78), 0 2px 0 rgba(255, 255, 255, 0.4) inset;
-}
-
-.a4-web {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 280px;
-  height: 280px;
-  opacity: 0.2;
-  pointer-events: none;
-  user-select: none;
 }
 
 .a4-head,
@@ -162,39 +232,69 @@
   color: var(--danger);
 }
 
-/* Перелистывание: снимок стопки уезжает поверх новой. */
-.paper-stack.is-turning {
-  overflow: hidden;
-}
-
+/* Перелистывание: верхний лист берут за нижний правый угол, он приподнимается и уходит вверх под зажим.
+   Назад — прежний лист опускается сверху на стопку. */
 .paper-turn-sheet {
   position: absolute;
-  inset: 0 0 auto;
+  top: var(--board-top);
+  left: var(--board-side);
+  right: var(--board-side);
   z-index: 6;
   overflow: hidden;
   pointer-events: none;
+  transform-origin: 50% 0;
   backface-visibility: hidden;
   will-change: transform, opacity;
 }
 
-.paper-turn-sheet.paper-turn-up,
+.paper-turn-sheet.paper-turn-up {
+  animation: page-lift 720ms cubic-bezier(0.45, 0, 0.25, 1) forwards;
+}
+
+/* Тень от загиба на уходящем листе. */
+.paper-turn-sheet.paper-turn-up::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(315deg, rgba(0, 0, 0, 0.28), transparent 45%);
+  animation: page-shade 720ms ease forwards;
+}
+
 .paper-turn-sheet.paper-turn-down {
-  animation-duration: 560ms;
-  animation-timing-function: cubic-bezier(0.68, 0, 0.32, 1);
-  animation-fill-mode: forwards;
+  z-index: 0;
+  animation: page-hold 720ms linear forwards;
 }
 
-.paper-turn-up { animation-name: paper-slide-up; }
-.paper-turn-down { animation-name: paper-slide-down; }
-
-@keyframes paper-slide-up {
-  from { transform: translate3d(0, 0, 0); opacity: 1; }
-  to { transform: translate3d(0, -104%, 0); opacity: 0.72; }
+.paper-stack.is-returning .paper-pages {
+  z-index: 7;
 }
 
-@keyframes paper-slide-down {
-  from { transform: translate3d(0, 0, 0); opacity: 1; }
-  to { transform: translate3d(0, 104%, 0); opacity: 0.72; }
+.a4-page.page-return {
+  transform-origin: 50% 0;
+  animation: page-return 720ms cubic-bezier(0.45, 0, 0.25, 1) both;
+}
+
+@keyframes page-lift {
+  0% { transform: perspective(2400px) rotate3d(1, -0.35, 0, 0deg); opacity: 1; }
+  28% { transform: perspective(2400px) rotate3d(1, -0.35, 0, -16deg) translateY(-6px); opacity: 1; }
+  100% { transform: perspective(2400px) rotate3d(1, -0.15, 0, -96deg) translateY(-40px); opacity: 0; }
+}
+
+@keyframes page-return {
+  0% { transform: perspective(2400px) rotate3d(1, -0.15, 0, -96deg) translateY(-40px); opacity: 0; }
+  72% { transform: perspective(2400px) rotate3d(1, -0.35, 0, -12deg) translateY(-4px); opacity: 1; }
+  100% { transform: perspective(2400px) rotate3d(1, -0.35, 0, 0deg); opacity: 1; }
+}
+
+@keyframes page-hold {
+  from { opacity: 1; }
+  to { opacity: 1; }
+}
+
+@keyframes page-shade {
+  0% { opacity: 0; }
+  40% { opacity: 1; }
+  100% { opacity: 0.6; }
 }
 
 @media (max-width: 900px) {
@@ -249,60 +349,53 @@
   display: none;
 }
 
-/* Панель липнет к низу экрана, пока страница длиннее окна. */
+/* Тихая панель под планшетом: маленькие стрелки и номер страницы; стрелка у края плавно исчезает. */
 .pager {
-  position: sticky;
-  bottom: 14px;
-  z-index: 8;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  margin-top: 18px;
-  padding: 6px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: rgba(8, 16, 15, 0.9);
-  box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.9);
+  gap: 10px;
+  margin-top: 14px;
   font-family: var(--font-mono);
 }
 
 .pager-label {
-  min-width: 118px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
+  min-width: 96px;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
   text-align: center;
   text-transform: uppercase;
   color: var(--muted);
+  opacity: 0.8;
 }
 
 .pager-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 30px;
+  height: 30px;
   padding: 0;
-  border: 1px solid var(--line-strong);
+  border: 0;
   border-radius: 50%;
-  background: rgba(12, 23, 21, 0.85);
-  color: var(--teal);
+  background: transparent;
+  color: var(--muted);
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+  transition: color 0.2s ease, background-color 0.2s ease, opacity 0.3s ease, visibility 0.3s ease, transform 0.2s ease;
 }
 
 .pager-btn:hover:not(:disabled) {
-  border-color: var(--teal);
-  background: rgba(0, 188, 166, 0.12);
+  color: var(--teal);
+  background: rgba(0, 188, 166, 0.08);
 }
 
-.pager-btn:active:not(:disabled) {
-  transform: scale(0.94);
-}
+.pager-prev:hover:not(:disabled) { transform: translateX(-2px); }
+.pager-next:hover:not(:disabled) { transform: translateX(2px); }
 
 .pager-btn:disabled {
-  opacity: 0.3;
+  opacity: 0;
+  visibility: hidden;
   cursor: default;
 }
 

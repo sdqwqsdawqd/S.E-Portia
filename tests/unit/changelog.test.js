@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseChangelog, changelogEntry, appendEntry, changelogHtml, isLogSection, CHANGELOG_LIMIT } from '../../src/data/changelog.js';
+import { parseChangelog, changelogEntry, appendEntry, lastChangeHtml, isLogSection, CHANGELOG_LIMIT } from '../../src/data/changelog.js';
 import { buildContent } from '../../src/data/content-model.js';
 
 const base = {
@@ -53,26 +53,16 @@ describe('appendEntry / parseChangelog', () => {
   });
 });
 
-describe('changelogHtml', () => {
-  it('renders a «Журнал изменений» block with date and section names, escaped', () => {
-    const html = changelogHtml([
-      { rev: 52, at: AT, changed: ['<b>Правила</b>'], added: ['Приложение'], removed: [], renamed: [['Логи', 'Журнал']], reordered: false },
-      { rev: 51, at: AT, changed: [], added: [], removed: ['Старый'], renamed: [], reordered: true },
-    ], { timeZone: 'UTC' });
-    expect(html).toContain('Журнал изменений');
-    expect(html).toContain('Ред. 52');
-    expect(html).toContain('1 декабря 2026');
-    expect(html).not.toContain(' г.');
-    expect(html).toContain('изменён: &lt;b&gt;Правила&lt;/b&gt;');
-    expect(html).toContain('добавлен: Приложение');
-    expect(html).toContain('переименован: «Логи» → «Журнал»');
-    expect(html).toContain('удалён: Старый');
-    expect(html).toContain('изменён порядок разделов');
-    expect(html.indexOf('Ред. 52')).toBeLessThan(html.indexOf('Ред. 51'));
+describe('lastChangeHtml', () => {
+  it('shows «Последнее изменение: ДД.ММ.ГГ (ред. N)»', () => {
+    const html = lastChangeHtml(51, '2026-12-01T12:00:00.000Z', { timeZone: 'UTC' });
+    expect(html).toContain('class="content-block changelog"');
+    expect(html).toContain('Последнее изменение: 01.12.26 (ред. 51)');
   });
 
-  it('renders nothing for an empty log', () => {
-    expect(changelogHtml([])).toBe('');
+  it('renders nothing without a date', () => {
+    expect(lastChangeHtml(51, null)).toBe('');
+    expect(lastChangeHtml(51, 'не дата')).toBe('');
   });
 });
 
