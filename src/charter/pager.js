@@ -69,6 +69,8 @@ export function createPager(paper, { turn, onChange }) {
       page.classList.toggle('is-next', i === index + 1);
       page.classList.remove('is-under');
     });
+    // Высота текущей страницы — нижние листы под ней не длиннее (см. document.css).
+    if (list[index]) box.style.setProperty('--current-h', `${list[index].offsetHeight}px`);
     bar.hidden = list.length <= 1;
     label.textContent = `Стр. ${index + 1} из ${list.length}`;
     prev.disabled = index <= 0;

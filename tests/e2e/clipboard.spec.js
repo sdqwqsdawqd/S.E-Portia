@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { PNG } from 'pngjs';
 import { mockSupabase, mockBackup } from './helpers.js';
 
 const lines = (n) => Array.from({ length: n }, (_, i) => `<p>Строка ${i + 1}. Текст устава для проверки планшета.</p>`).join('');
@@ -255,5 +256,58 @@ test.describe('документ на планшете', () => {
     await page.mouse.move(sheet.x + sheet.width * 0.8, sheet.y + sheet.height * 0.25, { steps: 12 });
     await page.mouse.up();
     await expect(label(page)).toHaveText(/^Стр\. 1 из/);
+  });
+
+  test('an open tooltip is drawn above the metal clip', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const box = Array.from({ length: 12 }, (_, i) => `Пункт пояснения номер ${i + 1}`).join('<br>');
+    await mockBackup(page, null);
+    await mockSupabase(page, {
+      content: {
+        page1: `<div class="content-block"><h2 class="block-title">Пункт</h2><div class="block-text"><p style="text-align: center"><span class="tooltip">Слово<span class="tooltip-box tooltip-box-large">${box}</span></span></p></div></div>`,
+        __sections: JSON.stringify([{ id: 'page1', label: 'Раздел' }]),
+      },
+      revision: 2,
+      updatedAt: null,
+    });
+    await page.goto('./');
+    await expect(page.locator('html')).toHaveAttribute('data-charter-state', 'ready', { timeout: 15000 });
+    await page.locator('#right-page-content .tooltip').first().hover();
+    await page.waitForTimeout(300);
+    const spot = await page.evaluate(() => {
+      const boxEl = document.querySelector('#right-page-content .tooltip-box');
+      const stack = document.getElementById('paperStack').getBoundingClientRect();
+      const zoom = Number(getComputedStyle(document.getElementById('paperStack')).getPropertyValue('--sheet-zoom')) || 1;
+      // Середина прижимной планки зажима.
+      const x = Math.round(stack.left + stack.width / 2);
+      const y = Math.round(stack.top + 75 * zoom);
+      const r = boxEl.getBoundingClientRect();
+      return { x, y, inside: x > r.left && x < r.right && y > r.top && y < r.bottom };
+    });
+    expect(spot.inside).toBe(true);
+    const shot = PNG.sync.read(await page.screenshot({ clip: { x: spot.x - 2, y: spot.y - 2, width: 4, height: 4 } }));
+    // Тёмный фон подсказки (не латунь зажима).
+    const onTop = shot.data[0] < 70 && shot.data[1] < 70 ? 'tooltip' : `clip rgb(${shot.data[0]},${shot.data[1]},${shot.data[2]})`;
+    expect(onTop).toBe('tooltip');
+  });
+
+  test('a longer page lying under the current one does not stick out below it', async ({ page }) => {
+    await open(page);
+    // Сделаем следующую страницу длиннее текущей (как приклеенный хвост раздела).
+    await page.evaluate(() => {
+      const next = document.querySelector('#right-page-content > article.a4-page.is-next');
+      next.classList.add('is-tall');
+      next.querySelector('.a4-body').insertAdjacentHTML('beforeend', '<div style="height:400px"></div>');
+    });
+    await page.locator('.pager-next').click();
+    await page.waitForTimeout(1200);
+    await page.locator('.pager-prev').click();
+    await page.waitForTimeout(1200);
+    const sizes = await page.evaluate(() => {
+      const cur = document.querySelector('#right-page-content > article.a4-page.is-current').getBoundingClientRect();
+      const next = document.querySelector('#right-page-content > article.a4-page.is-next').getBoundingClientRect();
+      return { cur: Math.round(cur.bottom), next: Math.round(next.bottom) };
+    });
+    expect(sizes.next).toBeLessThanOrEqual(sizes.cur + 1);
   });
 });
