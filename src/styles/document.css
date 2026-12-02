@@ -400,6 +400,18 @@
 .paper-pages.is-paged > .a4-page.is-under {
   z-index: 1;
   visibility: visible;
+  /* Лежит под текущей и не выглядывает снизу, даже если сама длиннее (приклеенный хвост раздела). */
+  max-height: var(--current-h, none);
+  overflow: hidden;
+}
+
+/* Открытая подсказка — поверх металлического зажима (и загиб уголка — поверх своего листа). */
+.paper-stack .a4-page:has(.tooltip:hover, .tooltip:focus-within) {
+  z-index: 9 !important;
+}
+
+.paper-stack .a4-page:has(.tooltip:hover, .tooltip:focus-within) + .peel-layer {
+  z-index: 10;
 }
 
 .pager[hidden] {
