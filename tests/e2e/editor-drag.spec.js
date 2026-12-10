@@ -81,4 +81,39 @@ test.describe('перетаскивание блоков', () => {
     const html = await page.evaluate(() => window.__portiaTest.editorSession.getPages().page1);
     expect(html.indexOf('1.2 — Второй')).toBeGreaterThan(html.indexOf('1.3 — Третий'));
   });
+
+  test('a point dropped onto the text of another point lands before or after it, not nowhere', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1600 });
+    const long = (t) => `<div class="content-block"><h2 class="block-title">${t}</h2><div class="block-text">${Array.from({ length: 6 }, (_, i) => `<p>${t}: абзац ${i + 1}</p>`).join('')}</div></div>`;
+    await mockBackup(page, null);
+    await mockSupabase(page, { content: { page1: long('А') + long('Б') + long('В'), __sections: JSON.stringify([{ id: 'page1', label: 'Начало' }]) }, revision: 2, updatedAt: null });
+    await page.addInitScript(() => {
+      window.__portiaTest = { ...(window.__portiaTest || {}), ownerSession: { isOwner: true, email: 'owner@example.test' } };
+    });
+    await page.goto('./?edit=1');
+    await expect(page.locator('#right-page-content .ProseMirror')).toBeVisible();
+    const order = () => page.evaluate(() => [...document.querySelectorAll('#right-page-content .ProseMirror .content-block > h2')].map((h) => h.textContent));
+    const grab = async (n) => {
+      const hb = await page.locator('#right-page-content .ProseMirror .content-block > h2').nth(n).boundingBox();
+      await page.mouse.move(hb.x + 20, hb.y + hb.height / 2);
+      const g = await page.locator('.drag-handle').boundingBox();
+      await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2, { steps: 8 });
+      await page.mouse.down();
+    };
+    // «А» — на нижнюю половину текста «Б» → встаёт после «Б».
+    await grab(0);
+    let p = await page.locator('#right-page-content .ProseMirror p', { hasText: 'Б: абзац 5' }).boundingBox();
+    await page.mouse.move(p.x + 80, p.y + p.height / 2, { steps: 12 });
+    await page.mouse.up();
+    await expect.poll(order).toEqual(['Б', 'А', 'В']);
+    // «В» — на верхнюю половину текста «Б» → встаёт перед «Б».
+    await grab(2);
+    p = await page.locator('#right-page-content .ProseMirror p', { hasText: 'Б: абзац 1' }).boundingBox();
+    await page.mouse.move(p.x + 80, p.y + p.height / 2, { steps: 12 });
+    await page.mouse.up();
+    await expect.poll(order).toEqual(['В', 'Б', 'А']);
+    // Текст пунктов не потерялся.
+    const html = await page.evaluate(() => window.__portiaTest.editorSession.getPages().page1);
+    for (const t of ['А', 'Б', 'В']) expect((html.match(new RegExp(`${t}: абзац`, 'g')) || []).length).toBe(6);
+  });
 });
