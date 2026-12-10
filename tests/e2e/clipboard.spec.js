@@ -310,4 +310,25 @@ test.describe('документ на планшете', () => {
     });
     expect(sizes.next).toBeLessThanOrEqual(sizes.cur + 1);
   });
+
+  test('the sheet lies over the metal clip, and a turning sheet passes over it too', async ({ page }) => {
+    await open(page);
+    const spot = await page.evaluate(() => {
+      const stack = document.getElementById('paperStack').getBoundingClientRect();
+      const sheet = document.querySelector('#right-page-content > article.a4-page.is-current').getBoundingClientRect();
+      // Нижняя часть планки зажима, там, где на неё ложится лист.
+      return { x: Math.round(stack.left + stack.width / 2), y: Math.round(sheet.top + 12) };
+    });
+    const shot = PNG.sync.read(await page.screenshot({ clip: { x: spot.x - 2, y: spot.y - 2, width: 4, height: 4 } }));
+    const [r, g, b] = shot.data;
+    // Светлая бумага, а не латунь (у латуни синий заметно ниже красного).
+    expect(r - b, `rgb(${r},${g},${b})`).toBeLessThan(40);
+    expect(r).toBeGreaterThan(200);
+    await page.locator('.pager-next').click();
+    const z = await page.evaluate(() => ({
+      clip: Number(getComputedStyle(document.getElementById('paperStack'), '::before').zIndex) || 0,
+      turning: Number(getComputedStyle(document.querySelector('.paper-turn-sheet')).zIndex) || 0,
+    }));
+    expect(z.turning).toBeGreaterThan(z.clip);
+  });
 });

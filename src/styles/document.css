@@ -29,12 +29,13 @@
   zoom: var(--sheet-zoom);
 }
 
+/* Зажим — под листами: лист и перелистываемая страница всегда лежат поверх него. */
 .paper-stack::before {
   content: '';
   position: absolute;
   top: 6px;
   left: 50%;
-  z-index: 8;
+  z-index: 0;
   width: 320px;
   height: 100px;
   margin-left: -160px;

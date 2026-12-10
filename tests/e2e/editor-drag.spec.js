@@ -60,4 +60,25 @@ test.describe('перетаскивание блоков', () => {
     const html = await page.evaluate(() => window.__portiaTest.editorSession.getPages().page1);
     expect(html.indexOf('1.1 — Первый')).toBeGreaterThan(html.indexOf('1.3 — Третий'));
   });
+
+  test('moving the mouse slowly from the text to the handle does not make it disappear', async ({ page }) => {
+    await openEditor(page);
+    const heading = page.locator('#right-page-content .ProseMirror h2').nth(1);
+    const hb = await heading.boundingBox();
+    await page.mouse.move(hb.x + 30, hb.y + hb.height / 2);
+    const handle = page.locator('.drag-handle');
+    await expect(handle).toBeVisible();
+    const h = await handle.boundingBox();
+    // Медленно, через зазор между текстом и ручкой.
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2, { steps: 25 });
+    await page.waitForTimeout(200);
+    await expect(handle).toBeVisible();
+    // И её можно взять: блок переставляется.
+    const target = await page.locator('#right-page-content .ProseMirror .content-block').nth(2).boundingBox();
+    await page.mouse.down();
+    await page.mouse.move(target.x + 40, target.y + target.height - 4, { steps: 12 });
+    await page.mouse.up();
+    const html = await page.evaluate(() => window.__portiaTest.editorSession.getPages().page1);
+    expect(html.indexOf('1.2 — Второй')).toBeGreaterThan(html.indexOf('1.3 — Третий'));
+  });
 });

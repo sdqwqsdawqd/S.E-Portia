@@ -713,6 +713,16 @@ html.is-editing:not(.is-preview) .charter-editor div[data-youtube-video] iframe 
   transition: opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
 
+/* Невидимый «мостик» через зазор до текста: пока ведёшь мышь к ручке, она не пропадает. */
+.drag-handle::after {
+  content: '';
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  left: 100%;
+  width: 30px;
+}
+
 .drag-handle .ui-icon {
   width: 14px;
   height: 14px;
