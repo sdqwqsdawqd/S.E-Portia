@@ -115,16 +115,41 @@ export function createCharterStore(client = createClient(SUPABASE_URL, SUPABASE_
     return data.content;
   }
 
+  /**
+   * Кто вошёл: isOwner — владелец (выдаёт доступ), canEdit — может открыть редактор
+   * (владелец или человек, которому владелец выдал доступ).
+   */
   async function getOwnerSession() {
     const { data, error } = await client.auth.getSession();
-    if (error) return { isOwner: false, email: null };
+    if (error) return { isOwner: false, canEdit: false, email: null };
     const email = data.session?.user?.email?.toLowerCase() || null;
-    return { isOwner: email === OWNER_EMAIL, email };
+    if (!email) return { isOwner: false, canEdit: false, email: null };
+    if (email === OWNER_EMAIL) return { isOwner: true, canEdit: true, email };
+    // Редактору база показывает только его собственную строку в списке доступа.
+    const { data: row } = await client.from('charter_editors').select('email').eq('email', email).maybeSingle();
+    return { isOwner: false, canEdit: Boolean(row), email };
+  }
+
+  /** Почты людей с доступом (видит только владелец). */
+  async function listEditors() {
+    const { data, error } = await client.from('charter_editors').select('email, added_at').order('added_at');
+    if (error) throw new Error(error.message || 'editors_failed');
+    return (data ?? []).map((row) => row.email);
+  }
+
+  async function addEditor(email) {
+    const { error } = await client.rpc('add_charter_editor', { p_email: email });
+    if (error) throw new Error(error.message || 'add_editor_failed');
+  }
+
+  async function removeEditor(email) {
+    const { error } = await client.rpc('remove_charter_editor', { p_email: email });
+    if (error) throw new Error(error.message || 'remove_editor_failed');
   }
 
   async function sendMagicLink(email) {
     const normalized = String(email || '').trim().toLowerCase();
-    if (normalized !== OWNER_EMAIL) throw new AuthError('owner_only');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(normalized)) throw new AuthError('bad_email');
     const { error } = await client.auth.signInWithOtp({
       email: normalized,
       options: { emailRedirectTo: new URL('index.html?edit=1', location.href).href },
@@ -136,7 +161,7 @@ export function createCharterStore(client = createClient(SUPABASE_URL, SUPABASE_
 
   async function uploadMedia(file) {
     const session = await getOwnerSession();
-    if (!session.isOwner) throw new AuthError('owner_only');
+    if (!session.canEdit) throw new AuthError('owner_only');
     const ext = String(file?.name || '').split('.').pop()?.toLowerCase() || 'bin';
     const safeExt = /^[a-z0-9]{2,5}$/.test(ext) ? ext : 'bin';
     const path = `${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${safeExt}`;
@@ -148,5 +173,5 @@ export function createCharterStore(client = createClient(SUPABASE_URL, SUPABASE_
     return { path, url: data.publicUrl };
   }
 
-  return { load, subscribe, save, listRevisions, getRevision, getOwnerSession, sendMagicLink, signOut, uploadMedia };
+  return { load, subscribe, save, listRevisions, getRevision, getOwnerSession, sendMagicLink, signOut, uploadMedia, listEditors, addEditor, removeEditor };
 }

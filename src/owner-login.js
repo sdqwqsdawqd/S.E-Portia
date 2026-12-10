@@ -2,7 +2,6 @@
 import './styles/tokens.css';
 import './styles/login.css';
 import { createCharterStore } from './data/charter-store.js';
-import { OWNER_EMAIL } from './config.js';
 
 const store = createCharterStore();
 const form = document.getElementById('loginForm');
@@ -12,7 +11,6 @@ const signed = document.getElementById('signedIn');
 const signedEmail = document.getElementById('signedEmail');
 const signOut = document.getElementById('signOut');
 const submit = form.querySelector('button[type="submit"]');
-email.value = OWNER_EMAIL;
 
 function say(text, kind = '') {
   status.textContent = text;
@@ -25,7 +23,7 @@ async function refreshSession() {
     signed.hidden = !session.email;
     form.hidden = Boolean(session.email);
     signedEmail.textContent = session.email ?? '';
-    if (session.email && !session.isOwner) say('Этот аккаунт не владелец устава. Выйдите и войдите почтой владельца.', 'error');
+    if (session.email && !session.canEdit) say('У этой почты нет доступа к редактору. Попросите владельца выдать доступ.', 'error');
   } catch {
     // Нет связи — форма входа остаётся.
   }
@@ -36,11 +34,6 @@ form.addEventListener('submit', async (event) => {
   const value = email.value.trim().toLowerCase();
   if (!value) {
     say('Введите почту.', 'error');
-    email.focus();
-    return;
-  }
-  if (value !== OWNER_EMAIL) {
-    say('Эта почта не принадлежит владельцу устава.', 'error');
     email.focus();
     return;
   }

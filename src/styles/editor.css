@@ -1423,3 +1423,40 @@ html.is-preview .leadership-add-bar {
 .editor-lastchange:empty {
   display: none;
 }
+
+/* «Доступ к редактору»: список почт с кнопкой «убрать». */
+.access-list {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.access-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-raised);
+}
+
+.access-email {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.access-empty {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.access-note:empty {
+  display: none;
+}
