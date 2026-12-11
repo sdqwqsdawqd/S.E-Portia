@@ -195,20 +195,28 @@ test.describe('документ на планшете', () => {
 
   test('after a flip the corner of the new page folds out smoothly, it is flat while the old sheet goes away', async ({ page }) => {
     await open(page);
-    const flapArea = () => page.evaluate(() => {
-      const flap = document.querySelector('#right-page-content > .peel-layer .peel-flap');
-      return flap && !flap.hidden ? flap.offsetWidth * flap.offsetHeight : 0;
-    });
-    await page.locator('.pager-next').click();
-    await page.waitForTimeout(150);
-    expect(await flapArea()).toBe(0);
-    await expect(page.locator('.paper-turn-sheet')).toHaveCount(0, { timeout: 3000 });
-    // Сразу после переворота уголок только начинает загибаться, потом — обычный загиб.
-    const early = await flapArea();
-    await page.waitForTimeout(500);
-    const rest = await flapArea();
+    // Покадровая запись: пока уходит прежний лист — уголок ровный, потом растёт до обычного загиба.
+    const frames = await page.evaluate(() => new Promise((resolve) => {
+      const out = [];
+      const area = () => {
+        const flap = document.querySelector('#right-page-content > .peel-layer .peel-flap[data-corner="right"]');
+        return flap && !flap.hidden ? Math.round(flap.offsetWidth * flap.offsetHeight) : 0;
+      };
+      document.querySelector('.pager-next').click();
+      const t0 = performance.now();
+      (function tick() {
+        out.push({ turning: Boolean(document.querySelector('.paper-turn-sheet')), area: area() });
+        if (performance.now() - t0 < 2500) requestAnimationFrame(tick); else resolve(out);
+      })();
+    }));
+    const during = frames.filter((f) => f.turning).map((f) => f.area);
+    const after = frames.filter((f) => !f.turning).map((f) => f.area);
+    expect(during.length).toBeGreaterThan(0);
+    during.forEach((v) => expect(v).toBe(0));
+    const rest = after[after.length - 1];
     expect(rest).toBeGreaterThan(1000);
-    expect(early).toBeLessThan(rest);
+    // Был промежуточный размер: уголок отгибался плавно, а не появился сразу.
+    expect(after.some((v) => v > 0 && v < rest)).toBe(true);
   });
 
   test('with animations off the corner does not follow the hand: a press just turns the page', async ({ page }) => {
@@ -309,5 +317,26 @@ test.describe('документ на планшете', () => {
       return { cur: Math.round(cur.bottom), next: Math.round(next.bottom) };
     });
     expect(sizes.next).toBeLessThanOrEqual(sizes.cur + 1);
+  });
+
+  test('the sheet lies over the metal clip, and a turning sheet passes over it too', async ({ page }) => {
+    await open(page);
+    const spot = await page.evaluate(() => {
+      const stack = document.getElementById('paperStack').getBoundingClientRect();
+      const sheet = document.querySelector('#right-page-content > article.a4-page.is-current').getBoundingClientRect();
+      // Нижняя часть планки зажима, там, где на неё ложится лист.
+      return { x: Math.round(stack.left + stack.width / 2), y: Math.round(sheet.top + 12) };
+    });
+    const shot = PNG.sync.read(await page.screenshot({ clip: { x: spot.x - 2, y: spot.y - 2, width: 4, height: 4 } }));
+    const [r, g, b] = shot.data;
+    // Светлая бумага, а не латунь (у латуни синий заметно ниже красного).
+    expect(r - b, `rgb(${r},${g},${b})`).toBeLessThan(40);
+    expect(r).toBeGreaterThan(200);
+    await page.locator('.pager-next').click();
+    const z = await page.evaluate(() => ({
+      clip: Number(getComputedStyle(document.getElementById('paperStack'), '::before').zIndex) || 0,
+      turning: Number(getComputedStyle(document.querySelector('.paper-turn-sheet')).zIndex) || 0,
+    }));
+    expect(z.turning).toBeGreaterThan(z.clip);
   });
 });
