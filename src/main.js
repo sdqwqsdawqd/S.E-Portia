@@ -124,12 +124,12 @@ async function startEditorIfOwner() {
   const session = testHook?.ownerSession ?? await store.getOwnerSession();
   const canEdit = session?.canEdit ?? session?.isOwner;
   if (!canEdit) {
-    showNotice('Редактор доступен владельцу и тем, кому он выдал доступ. Войдите на странице owner-login.html.', 6000);
+    showNotice('Войдите, чтобы открыть редактор.', 0, { text: 'Войти', href: './owner-login.html' });
     return;
   }
   const { bootEditor } = await import('./editor/boot-editor.js');
   if (editorSession) return;
-  editorSession = bootEditor({ store, view, charter: shownCharter, isOwner: Boolean(session.isOwner) });
+  editorSession = bootEditor({ store, view, charter: shownCharter });
   if (testHook) testHook.editorSession = editorSession;
 }
 

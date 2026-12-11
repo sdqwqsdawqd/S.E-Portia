@@ -1,4 +1,5 @@
-// Вход владельца по ссылке на почту. После перехода по ссылке открывается index.html?edit=1.
+// Вход в редактор по почте и паролю. Пользователей заводит владелец в Supabase
+// (Authentication → Users → Add user). После входа открывается index.html?edit=1.
 import './styles/tokens.css';
 import './styles/login.css';
 import { createCharterStore } from './data/charter-store.js';
@@ -6,6 +7,7 @@ import { createCharterStore } from './data/charter-store.js';
 const store = createCharterStore();
 const form = document.getElementById('loginForm');
 const email = document.getElementById('ownerEmail');
+const password = document.getElementById('ownerPassword');
 const status = document.getElementById('loginStatus');
 const signed = document.getElementById('signedIn');
 const signedEmail = document.getElementById('signedEmail');
@@ -23,7 +25,6 @@ async function refreshSession() {
     signed.hidden = !session.email;
     form.hidden = Boolean(session.email);
     signedEmail.textContent = session.email ?? '';
-    if (session.email && !session.canEdit) say('У этой почты нет доступа к редактору. Попросите владельца выдать доступ.', 'error');
   } catch {
     // Нет связи — форма входа остаётся.
   }
@@ -32,19 +33,20 @@ async function refreshSession() {
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const value = email.value.trim().toLowerCase();
-  if (!value) {
-    say('Введите почту.', 'error');
-    email.focus();
+  if (!value || !password.value) {
+    say('Введите почту и пароль.', 'error');
+    (value ? password : email).focus();
     return;
   }
   submit.disabled = true;
-  say('Отправляем ссылку…');
+  say('Входим…');
   try {
-    await store.sendMagicLink(value);
-    say('Ссылка отправлена. Откройте письмо на этом устройстве.', 'ok');
-  } catch {
-    say('Не удалось отправить ссылку. Подождите минуту и попробуйте снова.', 'error');
-  } finally {
+    await store.signInWithPassword(value, password.value);
+    location.href = './index.html?edit=1';
+  } catch (error) {
+    say(error?.code === 'bad_credentials'
+      ? 'Неверная почта или пароль.'
+      : 'Не удалось войти. Проверьте связь и попробуйте ещё раз.', 'error');
     submit.disabled = false;
   }
 });

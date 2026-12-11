@@ -21,12 +21,14 @@
       </div>
     </div>
     <h1 class="login-title">Вход в редактор</h1>
-    <p class="login-text">Редактор устава открывается только владельцу. Мы пришлём на почту ссылку — откройте её на этом устройстве, и редактор включится сам.</p>
+    <p class="login-text">Войдите почтой и паролем, которые вам выдал владелец устава.</p>
 
     <form id="loginForm" class="login-form" novalidate>
-      <label class="editor-label" for="ownerEmail">Ваша почта</label>
-      <input class="editor-input" id="ownerEmail" type="email" autocomplete="email" inputmode="email" placeholder="name@example.com" required>
-      <button class="editor-btn is-primary" type="submit">Отправить ссылку для входа</button>
+      <label class="editor-label" for="ownerEmail">Почта</label>
+      <input class="editor-input" id="ownerEmail" type="email" autocomplete="username" inputmode="email" placeholder="name@example.com" required>
+      <label class="editor-label" for="ownerPassword">Пароль</label>
+      <input class="editor-input" id="ownerPassword" type="password" autocomplete="current-password" required>
+      <button class="editor-btn is-primary" type="submit">Войти</button>
     </form>
 
     <div id="signedIn" class="login-signed" hidden>

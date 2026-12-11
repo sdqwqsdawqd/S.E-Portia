@@ -9,8 +9,8 @@ export { mountEditor };
  * Запускает редактор поверх уже показанного устава.
  * У сессии появляется receiveRemote(charter) → 'apply' | 'held' | 'ignore' для realtime.
  */
-export function bootEditor({ store, view, charter, isOwner = false }) {
-  const session = mountEditor({ store, view, charter, isOwner });
+export function bootEditor({ store, view, charter }) {
+  const session = mountEditor({ store, view, charter });
   const controller = createSaveController({ session, store, view });
   session.receiveRemote = controller.handleRemote;
   session.saveAll = controller.save;

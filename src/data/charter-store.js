@@ -116,45 +116,24 @@ export function createCharterStore(client = createClient(SUPABASE_URL, SUPABASE_
   }
 
   /**
-   * Кто вошёл: isOwner — владелец (выдаёт доступ), canEdit — может открыть редактор
-   * (владелец или человек, которому владелец выдал доступ).
+   * Кто вошёл: isOwner — владелец, canEdit — может открыть редактор. Редактор — любой вошедший:
+   * пользователей заводит владелец в Supabase (Authentication → Users), сами зарегистрироваться нельзя.
    */
   async function getOwnerSession() {
     const { data, error } = await client.auth.getSession();
     if (error) return { isOwner: false, canEdit: false, email: null };
     const email = data.session?.user?.email?.toLowerCase() || null;
-    if (!email) return { isOwner: false, canEdit: false, email: null };
-    if (email === OWNER_EMAIL) return { isOwner: true, canEdit: true, email };
-    // Редактору база показывает только его собственную строку в списке доступа.
-    const { data: row } = await client.from('charter_editors').select('email').eq('email', email).maybeSingle();
-    return { isOwner: false, canEdit: Boolean(row), email };
+    return { isOwner: email === OWNER_EMAIL, canEdit: Boolean(email), email };
   }
 
-  /** Почты людей с доступом (видит только владелец). */
-  async function listEditors() {
-    const { data, error } = await client.from('charter_editors').select('email, added_at').order('added_at');
-    if (error) throw new Error(error.message || 'editors_failed');
-    return (data ?? []).map((row) => row.email);
-  }
-
-  async function addEditor(email) {
-    const { error } = await client.rpc('add_charter_editor', { p_email: email });
-    if (error) throw new Error(error.message || 'add_editor_failed');
-  }
-
-  async function removeEditor(email) {
-    const { error } = await client.rpc('remove_charter_editor', { p_email: email });
-    if (error) throw new Error(error.message || 'remove_editor_failed');
-  }
-
-  async function sendMagicLink(email) {
-    const normalized = String(email || '').trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(normalized)) throw new AuthError('bad_email');
-    const { error } = await client.auth.signInWithOtp({
-      email: normalized,
-      options: { emailRedirectTo: new URL('index.html?edit=1', location.href).href },
-    });
-    if (error) throw new Error(error.message || 'magic_link_failed');
+  /** Вход по почте и паролю; неверные данные — AuthError с code 'bad_credentials'. */
+  async function signInWithPassword(email, password) {
+    const { error } = await client.auth.signInWithPassword({ email: String(email || '').trim().toLowerCase(), password });
+    if (!error) return;
+    const bad = error.status === 400 || /invalid/i.test(error.message || '');
+    const failure = new AuthError(bad ? 'bad_credentials' : 'sign_in_failed');
+    failure.code = bad ? 'bad_credentials' : 'sign_in_failed';
+    throw failure;
   }
 
   const signOut = () => client.auth.signOut();
@@ -173,5 +152,5 @@ export function createCharterStore(client = createClient(SUPABASE_URL, SUPABASE_
     return { path, url: data.publicUrl };
   }
 
-  return { load, subscribe, save, listRevisions, getRevision, getOwnerSession, sendMagicLink, signOut, uploadMedia, listEditors, addEditor, removeEditor };
+  return { load, subscribe, save, listRevisions, getRevision, getOwnerSession, signInWithPassword, signOut, uploadMedia };
 }

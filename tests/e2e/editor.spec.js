@@ -405,9 +405,8 @@ test.describe('вход владельца', () => {
   test('owner-login page renders the form in Russian', async ({ page }) => {
     await page.goto('./owner-login.html');
     await expect(page.getByRole('heading', { name: 'Вход в редактор' })).toBeVisible();
-    await expect(page.getByLabel('Ваша почта')).toBeVisible();
-    // Почта не подставлена заранее: входят и владелец, и те, кому он выдал доступ.
-    await expect(page.getByLabel('Ваша почта')).toHaveValue('');
-    await expect(page.getByRole('button', { name: 'Отправить ссылку для входа' })).toBeVisible();
+    await expect(page.getByLabel('Почта')).toBeVisible();
+    await expect(page.getByLabel('Пароль')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Войти' })).toBeVisible();
   });
 });
