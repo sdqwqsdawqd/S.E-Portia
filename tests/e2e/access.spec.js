@@ -55,6 +55,9 @@ test.describe('вход в редактор по почте и паролю', ()
     await expect(page).toHaveURL(/index\.html\?edit=1$/);
     expect(sent.url).toContain('grant_type=password');
     expect(sent.body).toMatchObject({ email: 'editor@example.test', password: 'secret-123' });
+    // Не перекидывает обратно: на ?edit=1 открывается сам редактор, а не просто устав.
+    await expect(page.locator('#right-page-content .ProseMirror')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('.charter-notice')).toHaveCount(0);
   });
 
   test('a wrong password says so and stays on the login page', async ({ page }) => {
