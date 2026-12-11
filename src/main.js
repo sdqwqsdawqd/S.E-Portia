@@ -120,32 +120,16 @@ async function loadAndShow() {
 
 /** `?edit=1` и вошёл владелец → отдельный чанк редактора. Посетители его не скачивают. */
 async function startEditorIfOwner() {
-  if (editorSession) return;
-  // Ссылка из письма могла привести на главную страницу устава (а не в редактор): если вход
-  // только что выполнен и доступ есть — открываем редактор сами.
-  if (new URLSearchParams(location.search).get('edit') !== '1') {
-    if (!/access_token|type=magiclink|type=signup/.test(location.hash) && !new URLSearchParams(location.search).has('code')) return;
-    const fresh = testHook?.ownerSession ?? await store.getOwnerSession();
-    if (fresh?.canEdit ?? fresh?.isOwner) location.replace(`${location.pathname}?edit=1`);
-    return;
-  }
+  if (editorSession || new URLSearchParams(location.search).get('edit') !== '1') return;
   const session = testHook?.ownerSession ?? await store.getOwnerSession();
   const canEdit = session?.canEdit ?? session?.isOwner;
   if (!canEdit) {
-    // Плашка не исчезает и говорит, под какой почтой вход: так видно, если вошли не той почтой.
-    const login = { text: 'Войти', href: './owner-login.html' };
-    if (!session?.email) {
-      showNotice('Вы не вошли в аккаунт — редактор открывается после входа по ссылке на почту.', 0, login);
-    } else if (session.checkFailed) {
-      showNotice(`Не удалось проверить доступ для ${session.email}. Обновите страницу.`, 0, { text: 'Обновить', href: location.href });
-    } else {
-      showNotice(`Вы вошли как ${session.email} — у этой почты нет доступа к редактору. Владелец должен выдать доступ именно этой почте.`, 0, { text: 'Войти другой почтой', href: './owner-login.html' });
-    }
+    showNotice('Войдите, чтобы открыть редактор.', 0, { text: 'Войти', href: './owner-login.html' });
     return;
   }
   const { bootEditor } = await import('./editor/boot-editor.js');
   if (editorSession) return;
-  editorSession = bootEditor({ store, view, charter: shownCharter, isOwner: Boolean(session.isOwner) });
+  editorSession = bootEditor({ store, view, charter: shownCharter });
   if (testHook) testHook.editorSession = editorSession;
 }
 

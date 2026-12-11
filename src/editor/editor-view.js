@@ -1,5 +1,4 @@
 // Редактор на листе: один TipTap-редактор на текущий раздел, верхняя панель, предпросмотр, сессия правки.
-import { openAccessPanel } from './access-panel.js';
 import { lastChangeText } from '../data/changelog.js';
 import { createImageDrop } from './image-drop.js';
 import { DragTargetHighlight, setDragTarget } from './drag-target.js';
@@ -53,7 +52,7 @@ function barButton(label, className, onClick, iconName) {
  * @param {{ store: object, view: { show, update, currentId }, charter: object }} options
  * @returns editorSession
  */
-export function mountEditor({ store, view, charter, isOwner = false }) {
+export function mountEditor({ store, view, charter }) {
   const doc = document;
   const html = doc.documentElement;
   const paper = doc.getElementById('paperStack');
@@ -133,9 +132,6 @@ export function mountEditor({ store, view, charter, isOwner = false }) {
   sectionsButton.title = 'Разделы: добавить, переименовать, переставить, удалить';
   const historyButton = barButton('История', 'editor-only editor-panel-btn', () => openHistoryPanel({ session, store }), 'history');
   historyButton.title = 'История версий';
-  // Выдать доступ другим людям может только владелец.
-  const accessButton = isOwner ? barButton('Доступ', 'editor-only editor-panel-btn', () => openAccessPanel({ store }), 'person') : null;
-  if (accessButton) accessButton.title = 'Кто ещё может править устав';
   const save = barButton('Сохранить', 'editor-only is-primary', () => {
     doc.dispatchEvent(new CustomEvent('editor:save-request', { detail: { session } }));
   }, 'save');
@@ -146,7 +142,7 @@ export function mountEditor({ store, view, charter, isOwner = false }) {
   const lastChange = el('span', 'editor-lastchange');
   statusWrap.append(title, status, lastChange);
   const actions = el('div', 'editor-bar-actions');
-  actions.append(...[undo, redo, previewButton, sectionsButton, historyButton, accessButton, save, exit].filter(Boolean));
+  actions.append(undo, redo, previewButton, sectionsButton, historyButton, save, exit);
   bar.append(statusWrap, actions);
 
   const toolbar = createToolbar({ getEditor: () => editor, store });
