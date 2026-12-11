@@ -125,9 +125,10 @@ export function createCharterStore(client = createClient(SUPABASE_URL, SUPABASE_
     const email = data.session?.user?.email?.toLowerCase() || null;
     if (!email) return { isOwner: false, canEdit: false, email: null };
     if (email === OWNER_EMAIL) return { isOwner: true, canEdit: true, email };
-    // Редактору база показывает только его собственную строку в списке доступа.
-    const { data: row } = await client.from('charter_editors').select('email').eq('email', email).maybeSingle();
-    return { isOwner: false, canEdit: Boolean(row), email };
+    // Спрашиваем базу: is_charter_editor() — владелец или почта есть в списке доступа.
+    const { data: allowed, error: checkError } = await client.rpc('is_charter_editor');
+    if (checkError) return { isOwner: false, canEdit: false, email, checkFailed: true };
+    return { isOwner: false, canEdit: allowed === true, email };
   }
 
   /** Почты людей с доступом (видит только владелец). */

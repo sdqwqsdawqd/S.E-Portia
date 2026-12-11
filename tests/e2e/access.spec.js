@@ -46,10 +46,37 @@ test.describe('доступ к редактору', () => {
     await expect(page.getByRole('button', { name: 'Доступ' })).toHaveCount(0);
   });
 
-  test('someone without access does not get the editor', async ({ page }) => {
+  test('someone without access does not get the editor and sees which mail they used, with a link to log in again', async ({ page }) => {
     await openAs(page, { isOwner: false, canEdit: false, email: 'stranger@example.test' });
     await page.waitForTimeout(800);
     await expect(page.locator('#right-page-content .ProseMirror')).toHaveCount(0);
+    const notice = page.locator('.charter-notice');
+    await expect(notice).toContainText('stranger@example.test');
+    await expect(notice).toContainText('нет доступа');
+    await expect(notice.getByRole('link')).toHaveAttribute('href', /owner-login\.html$/);
+    // Сообщение не пропадает само через пару секунд.
+    await page.waitForTimeout(7000);
+    await expect(notice).toBeVisible();
+  });
+
+  test('not logged in at all: the message says so and links to the login page', async ({ page }) => {
+    await openAs(page, { isOwner: false, canEdit: false, email: null });
+    const notice = page.locator('.charter-notice');
+    await expect(notice).toContainText('Вы не вошли');
+    await expect(notice.getByRole('link')).toHaveAttribute('href', /owner-login.html$/);
+  });
+
+  test('the link from the email lands on the main page: an editor is taken straight to the editor', async ({ page }) => {
+    await mockAccess(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mockBackup(page, null);
+    await mockSupabase(page, CHARTER);
+    await page.addInitScript(() => {
+      window.__portiaTest = { ...(window.__portiaTest || {}), ownerSession: { isOwner: false, canEdit: true, email: 'editor@example.test' } };
+    });
+    await page.goto('./#access_token=test&type=magiclink');
+    await expect(page).toHaveURL(/\?edit=1/);
+    await expect(page.locator('#right-page-content .ProseMirror')).toBeVisible({ timeout: 15000 });
   });
 
   test('the owner sees who has access, adds and removes people by mail', async ({ page }) => {
